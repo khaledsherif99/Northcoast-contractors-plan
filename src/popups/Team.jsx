@@ -9,8 +9,8 @@ export default function Team({ projectId, unit, onClose }) {
   return (
     <Popup title="Team · مدير المشروع / المشرف" subtitle={unit.title} onClose={onClose}>
       {[['Project manager', 'pm'], ['Supervisor', 'sup']].map(([label, field]) => (
-        <div className="tl" key={field}>
-          <h3>{label}</h3>
+        <div className="blk" key={field}>
+          <h3 className="sec">{label}</h3>
           {unit[field].map((name) => (
             <div className="prow" key={name}>
               <span dir="auto">{name}</span>

@@ -19,10 +19,10 @@ const section = (name) => within(screen.getByRole('region', { name })).getAllByR
 test('lists problems, overdue and due soon, most urgent first', async () => {
   const onUnit = vi.fn()
   const { user } = show(<WeekView projectId="p" onUnit={onUnit} />, busy())
-  expect(section('Problems · postponed 3 times or more')).toEqual(['Unit 1A · Plastering – Final walls · Bob (3×)'])
-  expect(section('Overdue')).toEqual(['Unit 2A · Block works (9 days)', 'Unit 1A · Plastering – Final walls · Bob (2 days)'])
-  expect(section('Due within 3 days')).toEqual(['Unit 2A · Painting (1 day)'])
-  await user.click(screen.getByRole('button', { name: /Unit 2A · Painting/ }))
+  expect(section('Problems')).toEqual(['Plastering – Final wallsUnit 1A · Bob Roymoved 3×'])
+  expect(section('Overdue')).toEqual(['Block worksUnit 2A9 days late', 'Plastering – Final wallsUnit 1A · Bob Roy2 days late'])
+  expect(section('Due within 3 days')).toEqual(['PaintingUnit 2Ain 1 day'])
+  await user.click(screen.getByRole('button', { name: /^Painting/ }))
   expect(onUnit).toHaveBeenCalledWith('2A')
 })
 test('says when nothing is urgent', () => {
@@ -44,7 +44,8 @@ test('a supervisor sees no reset button', () => {
 test('the tab badge counts late and due soon, and an entry opens the unit on the plan', async () => {
   const { user } = show(<Project projectId="p" tab="week" />, busy())
   expect(screen.getByRole('button', { name: 'This week3' })).toBeVisible()
-  await user.click(screen.getByRole('button', { name: /Unit 2A · Painting/ }))
+  expect(screen.getByRole('button', { name: '2 late, 1 due soon' })).toBeVisible()
+  await user.click(screen.getByRole('button', { name: /^Painting/ }))
   expect(screen.getByRole('dialog', { name: 'Unit 2A' })).toBeVisible()
   expect(location.hash).toBe('#/p/plan')
 })

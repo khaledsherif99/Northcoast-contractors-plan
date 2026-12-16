@@ -32,6 +32,12 @@ service cloud.firestore {
     // whoever deletes a project sees everything that goes with it
     function deletes(project) { return rules().get('seeInvoices', false) == true && bothOn('deleteProjects', 'seeComments', project); }
     function hasOn(rule, project) { return bothOn(rule, rule, project); }
+    // a role saved before steps had their own rule takes them from works
+    function stepsOn(project) {
+      let r = rules();
+      return r.get('steps', r.get('works', false)) == true
+        && (r.get('allProjects', false) == true || email() in project.get('people', []));
+    }
     // "error || true" is true, so first make sure there is a role at all
     function sees(project) {
       let r = rules();
@@ -58,6 +64,21 @@ service cloud.firestore {
       let submitted = w.get('irSubmitted', false);
       let approved = w.get('irApproved', false);
       return submitted is bool && approved is bool && (submitted || !approved);
+    }
+    // the tick may only follow a real change of the approval
+    function tickFollowsIr() {
+      let w = request.resource.data;
+      let approved = w.get('irApproved', false);
+      return !changed().hasAny(['done']) || (w.done == approved && approved != resource.data.get('irApproved', false));
+    }
+    // a step's name never ticks anything, and may only clear the IR
+    function goodStep() {
+      let w = request.resource.data;
+      let c = changed();
+      return onlyChanges(['step', 'order', 'done', 'irSubmitted', 'irApproved'])
+        && (w.done == false || !c.hasAny(['done']))
+        && (!c.hasAny(['irSubmitted', 'irApproved'])
+          || (w.step == '' && w.get('irSubmitted', false) == false && w.get('irApproved', false) == false));
     }
     function goodInvoice() {
       let i = request.resource.data;
@@ -129,16 +150,17 @@ service cloud.firestore {
       match /works/{id} {
         allow read: if admin() || sees(projectOf(p));
         allow create: if admin();
-        allow create: if blankWork() && hasOn('works', projectOf(p));
+        allow create: if blankWork() && request.resource.data.step == '' && hasOn('works', projectOf(p));
+        allow create: if blankWork() && request.resource.data.step != '' && stepsOn(projectOf(p));
         allow create: if blankWork() && creating(p);
         allow update: if admin()
           || (onlyChanges(['done']) && hasOn('tick', projectOf(p)))
           || (onlyChanges(['irSubmitted']) && goodIr() && hasOn('irSubmit', projectOf(p)))
-          || (onlyChanges(['irSubmitted', 'irApproved']) && goodIr() && bothOn('irApprove', 'irSubmit', projectOf(p)))
+          || (onlyChanges(['irSubmitted', 'irApproved', 'done']) && goodIr() && tickFollowsIr() && bothOn('irApprove', 'irSubmit', projectOf(p)))
           || (onlyChanges(['contractorIds']) && bothOn('assign', 'seeContractors', projectOf(p)))
           || (onlyChanges(['start', 'deadline', 'postponed']) && hasOn('dates', projectOf(p)))
-          || (onlyChanges(['step', 'order', 'done']) && request.resource.data.done == false && hasOn('works', projectOf(p)));
-        allow delete: if hasOn('works', projectOf(p));
+          || (goodStep() && stepsOn(projectOf(p)));
+        allow delete: if hasOn('works', projectOf(p)) || (resource.data.step != '' && stepsOn(projectOf(p)));
       }
       match /invoices/{id} {
         allow read: if admin() || hasOn('seeInvoices', projectOf(p));

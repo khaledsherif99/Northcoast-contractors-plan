@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { collection, deleteDoc, deleteField, doc, getDoc, getDocs, updateDoc } from 'firebase/firestore'
 import { makeActions } from '../../src/data/actions.js'
 import { setupAccess } from '../../src/data/setupAccess.js'
-import { STARTING_ROLES } from '../../src/logic/access.js'
+import { STARTING_ROLES, withSteps } from '../../src/logic/access.js'
 import { dbFor, people, seed, startEnv } from './env.js'
 
 let env
@@ -56,6 +56,12 @@ test('saving a role writes only what was changed, and history says what', async 
   await actionsFor(db).saveRules(manager, { dates: false, deleteProjects: true })
   expect((await get(db, 'roles/manager')).rules).toMatchObject({ chat: false, dates: false, deleteProjects: true, tick: true })
   expect(await logged(db)).toContain('Manager: switched off Set and reset dates, switched on Delete projects')
+})
+test('switching works off in an older role leaves steps as shown', async () => {
+  const db = admin()
+  await updateDoc(doc(db, 'roles/manager'), { rules: { works: true } })
+  await actionsFor(db).saveRules({ id: 'manager', name: 'Manager', rules: withSteps({ works: true }) }, { works: false })
+  expect((await get(db, 'roles/manager')).rules).toEqual({ works: false, steps: true })
 })
 test('role names are unique, and a new role starts with nothing', async () => {
   const db = admin()

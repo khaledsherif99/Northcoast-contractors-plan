@@ -2,9 +2,8 @@ import { useEffect, useState } from 'react'
 import { useData, useToast } from '../data/contexts.js'
 import { todayIso } from '../logic/dates.js'
 import { shrinkImage } from '../logic/image.js'
-import { buildRows, unitFlags } from '../logic/progress.js'
+import { buildRows, percentOf, projectProgress, unitFlags } from '../logic/progress.js'
 import Unit from '../popups/Unit.jsx'
-import { useOpen } from '../popups/open.js'
 import { navigate } from '../ui/history.js'
 import ContractorView from './ContractorView.jsx'
 import PlanView from './PlanView.jsx'
@@ -44,17 +43,18 @@ const TABS = [['plan', 'Plan'], ['contractors', 'By contractor'], ['week', 'This
 
 export default function Project({ projectId, tab: asked }) {
   const { projects, units, works, trades, can, useImage } = useData()
-  const open = useOpen()
   const tabs = TABS.filter(([name]) => name !== 'contractors' || can.may('seeContractors'))
   const tab = tabs.some(([name]) => name === asked) ? asked : 'plan'
   const [unitId, setUnitId] = useState(null)
   const project = projects.find((p) => p.id === projectId)
   const plan = useImage(projectId, 'plan')
   const today = todayIso()
-  const urgent = units[projectId].reduce((n, u) => {
-    const { late, soon } = unitFlags(buildRows(works[projectId], trades[projectId], u.id, today), today)
-    return n + late + soon
-  }, 0)
+  const flags = units[projectId].map((u) => unitFlags(buildRows(works[projectId], trades[projectId], u.id, today), today))
+  const late = flags.reduce((n, f) => n + f.late, 0)
+  const soon = flags.reduce((n, f) => n + f.soon, 0)
+  const urgent = late + soon
+  const done = percentOf(projectProgress(units[projectId], works[projectId], trades[projectId], today)) + '%'
+  const count = units[projectId].length
 
   useEffect(() => {
     if (!unitId) return
@@ -88,9 +88,16 @@ export default function Project({ projectId, tab: asked }) {
         <div className="hero">{['photo1', 'photo2', 'photo3'].map((slot, i) => <Photo key={slot} project={project} slot={slot} index={i} plan={plan} />)}</div>
         <div className="top">
           <div className="tt"><h1 dir="auto">{project.name}</h1><div className="sub2" dir="auto">{project.description}</div></div>
-          {can.may('weights', projectId) && <button className="chip" type="button" onClick={() => open('weights', { projectId })}>Weights</button>}
         </div>
-        <div className="seg" id="tabs" role="group" aria-label="View">
+        <div className="pover">
+          <div className="pst">
+            <b>{done} done</b>
+            <span>{count} {project.unitWord}{count === 1 ? '' : 's'}</span>
+            {urgent > 0 && <button className="lk lt" type="button" onClick={() => navigate(projectId, 'week')}>{[late && `${late} late`, soon && `${soon} due soon`].filter(Boolean).join(', ')}</button>}
+          </div>
+          <div className="bar"><b style={{ width: done }} /></div>
+        </div>
+        <div className="seg" id="tabs" role="group" aria-label="View" style={{ '--n': tabs.length, '--at': tabs.findIndex(([name]) => name === tab) }}>
           {tabs.map(([name, text]) => (
             <button type="button" key={name} aria-pressed={tab === name} onClick={() => navigate(projectId, name)}>
               {text}{name === 'week' && urgent > 0 && <span className="bdg">{urgent}</span>}

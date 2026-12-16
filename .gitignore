@@ -5,3 +5,4 @@ import-data/
 .superpowers/
 *-debug.log
 .firebase/
+.fuse_hidden*

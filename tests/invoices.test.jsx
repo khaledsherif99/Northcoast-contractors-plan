@@ -127,6 +127,8 @@ test('a contractor’s Gmail is for admins only', async () => {
   const d = makeData()
   d.works.p.push(work('2A', 'paint', { contractorIds: ['c1'] }))
   const { user } = show(<ContractorView projectId="p" onUnit={() => {}} />, d)
+  expect(screen.queryByLabelText(/Gmail/)).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Edit Ann Lee' }))
   await user.type(screen.getByLabelText('Gmail for Ann Lee’s calendar'), 'a@gmail.example{Enter}')
   expect(d.actions.setGmail).toHaveBeenCalledWith('contractor', { id: 'c1', name: 'Ann Lee' }, 'a@gmail.example')
 })

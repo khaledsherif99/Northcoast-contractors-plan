@@ -1,17 +1,17 @@
 import { expect, test } from 'vitest'
-import { lostAccess, makeCan, peopleOf, RULES, setRule, STARTING_ROLES } from '../src/logic/access.js'
+import { lostAccess, makeCan, peopleOf, RULES, setRule, STARTING_ROLES, withSteps } from '../src/logic/access.js'
 
 const role = (id) => STARTING_ROLES.find((r) => r.id === id)
 const can = (member, rules, projects = [{ id: 'p', people: ['me'] }, { id: 'q', people: [] }]) =>
   makeCan({ id: 'me', ...member }, rules ? [{ id: 'r', rules }] : [], projects)
 
 test('starting values', () => {
-  expect(RULES).toHaveLength(19)
+  expect(RULES).toHaveLength(20)
   expect(STARTING_ROLES.map((r) => r.name)).toEqual(['Admin', 'Project manager', 'Manager', 'Supervisor'])
   for (const r of STARTING_ROLES) expect(r.rules).not.toHaveProperty('seeInvoices') // private until the admin decides
   expect(Object.keys(role('supervisor').rules).sort()).toEqual(['chat', 'comment', 'irSubmit', 'seeComments', 'seeContractors', 'tick'])
   expect(Object.keys(role('manager').rules).sort()).toEqual(
-    ['assign', 'chat', 'comment', 'contractorList', 'dates', 'details', 'irApprove', 'irSubmit', 'seeComments', 'seeContractors', 'tick', 'weights', 'works'])
+    ['assign', 'chat', 'comment', 'contractorList', 'dates', 'details', 'irApprove', 'irSubmit', 'seeComments', 'seeContractors', 'steps', 'tick', 'weights', 'works'])
   expect(role('projectManager').rules).toEqual(role('manager').rules)
 })
 test('a rule works only on assigned projects, unless the role covers all', () => {
@@ -36,6 +36,11 @@ test('switching follows the needs', () => {
   expect(setRule({}, 'assign', true)).toEqual({ assign: true, seeContractors: true })
   expect(setRule({ seeContractors: true, assign: true, contractorList: true, tick: true }, 'seeContractors', false))
     .toMatchObject({ seeContractors: false, assign: false, contractorList: false, tick: true })
+})
+test('a role from before steps had their own rule keeps them with works', () => {
+  expect(withSteps({ works: true }).steps).toBe(true)
+  expect(withSteps({ works: true, steps: false }).steps).toBe(false)
+  expect(withSteps({}).steps).not.toBe(true)
 })
 test('old lists become one, only for people who still have that role', () => {
   const members = [{ id: 'a', role: 'manager' }, { id: 'b', role: 'supervisor' }, { id: 'c', role: 'supervisor' }]

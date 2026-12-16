@@ -7,7 +7,7 @@ function ProjectPeople({ project }) {
   const list = (useMembers() ?? []).filter((m) => m.active && m.role !== 'admin')
   const chosen = project.people ?? []
   return (
-    <fieldset className="tl">
+    <fieldset className="blk tl">
       <legend className="sec">Who works on this project</legend>
       {list.map((m) => {
         const role = roles.find((r) => r.id === m.role)
@@ -41,12 +41,14 @@ export default function ProjectSettings({ projectId, onClose }) {
   return (
     <Popup title="Project settings" subtitle={project.name} onClose={onClose}>
       <div className="form">
-        <p className="hint">Changes save by themselves.</p>
+        <section className="blk">
         <h3 className="sec">Details</h3>
         {field('Name', 'name', true)}
         {field('Description', 'description')}
         {field('What do you call one unit? (villa, building...)', 'unitWord', true)}
+        </section>
         {can.admin && <ProjectPeople project={project} />}
+        <p className="hint">Changes save by themselves.</p>
       </div>
     </Popup>
   )

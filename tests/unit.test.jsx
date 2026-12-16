@@ -66,9 +66,9 @@ describe('countdown', () => {
     [12, '12 days left', 'tag'], [4, '4 days left', 'tag'], [3, 'Due in 3 days', 'tag amb'], [0, 'Due today', 'tag amb'], [-2, 'Late 2 days', 'tag bad'],
   ])('a work with both dates, %i days before its deadline', async (n, text, style) => {
     const { user } = withDates(0, { start: day(-9), deadline: day(n) })
-    expect(within(row('Block works')).getByText(text)).toHaveClass(style, { exact: true })
+    expect(Boolean(within(row('Block works')).queryByText(text))).toBe(n <= 3) // the list shows only what is urgent
     await openWork(user, 'Block works')
-    expect(within(screen.getByRole('dialog', { name: 'Block works' })).getByText(text)).toBeVisible()
+    expect(within(screen.getByRole('dialog', { name: 'Block works' })).getByText(text)).toHaveClass(style, { exact: true })
   })
   test('only a deadline shows nothing until 3 days before', () => {
     withDates(0, { deadline: day(12) })
@@ -80,10 +80,22 @@ describe('countdown', () => {
   })
   test('a step shows its own, also to someone who only reads dates', async () => {
     const { user } = withDates(3, { start: day(-9), deadline: day(12) }, { role: 'supervisor' })
-    expect(row('Plastering')).toHaveTextContent('12 days left')
+    expect(row('Plastering')).not.toHaveTextContent('12 days left')
     await openWork(user, 'Plastering')
     expect(screen.getByRole('group', { name: 'Final walls' })).toHaveTextContent('12 days left')
   })
+})
+
+test('a calm work shows only its name and contractor; its note and postponed count are inside', async () => {
+  const data = makeData()
+  Object.assign(data.works.p[0], { note: 'Use red bricks', postponed: 1 })
+  const { user } = show(ui, data)
+  expect(screen.getByRole('button', { name: /^Block works/ })).toHaveTextContent(/^Block worksAnn Lee$/)
+  expect(screen.getByRole('button', { name: /^Plastering/ })).toHaveTextContent(/^PlasteringAnn Lee & Bob Roy$/)
+  await openWork(user, 'Block works')
+  const popup = within(screen.getByRole('dialog', { name: 'Block works' }))
+  expect(popup.getByText('Use red bricks')).toBeVisible()
+  expect(popup.getByText('postponed 1×')).toBeVisible()
 })
 
 test('a work postponed three times is shown as a problem', async () => {
@@ -129,6 +141,35 @@ describe('contractor field', () => {
     const { user, input } = await field(data)
     await user.type(input, 'bob roy{Enter}')
     expect(data.actions.addContractor).not.toHaveBeenCalled()
+    expect(data.actions.setContractors).toHaveBeenCalledWith('p', data.works.p[0], ['c1', 'c2'])
+  })
+  test('the list narrows while typing, and a tap picks a name', async () => {
+    const data = makeData()
+    const { user, input } = await field(data)
+    await user.click(input)
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Bob Roy']) // Ann Lee is already on it
+    await user.type(input, 'ro')
+    await user.click(screen.getByRole('option', { name: 'Bob Roy' }))
+    expect(data.actions.setContractors).toHaveBeenCalledWith('p', data.works.p[0], ['c1', 'c2'])
+    expect(data.actions.addContractor).not.toHaveBeenCalled()
+  })
+  test('half a search never becomes a contractor, not by leaving and not by the first Enter', async () => {
+    const data = makeData()
+    const { user, input } = await field(data)
+    await user.type(input, 'ro{Enter}')
+    expect(screen.getByRole('option', { name: 'Bob Roy' })).toHaveAttribute('aria-selected', 'true')
+    await user.tab()
+    expect(data.actions.addContractor).not.toHaveBeenCalled()
+    expect(data.actions.setContractors).not.toHaveBeenCalled()
+  })
+  test('arrow keys choose, and Escape closes only the list', async () => {
+    const data = makeData()
+    const { user, input } = await field(data)
+    await user.click(input)
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(screen.getByRole('dialog', { name: 'Block works' })).toBeVisible()
+    await user.keyboard('{ArrowDown}{Enter}')
     expect(data.actions.setContractors).toHaveBeenCalledWith('p', data.works.p[0], ['c1', 'c2'])
   })
   test('a new name is added to the list', async () => {
@@ -210,4 +251,19 @@ test('a work’s weight is set in its popup, by editors only', async () => {
   await user.clear(input)
   await user.type(input, '6{Enter}')
   expect(data.actions.setWeight).toHaveBeenCalledWith('p', data.trades.p[0], '6')
+})
+test('a work that becomes done is marked in its new group', () => {
+  const data = makeData()
+  const { rerender } = show(ui, data)
+  expect(document.querySelector('.item.moved')).toBeNull()
+  const after = makeData()
+  after.works.p = data.works.p.map((w, i) => (i === 3 ? { ...w, done: true } : w))
+  rerender(ui, after)
+  expect([...document.querySelectorAll('.item.moved')].map((x) => x.querySelector('.n').textContent)).toEqual(['Plastering'])
+})
+test('one work with two late steps is one overdue work', () => {
+  const data = makeData()
+  for (const i of [2, 3]) data.works.p[i] = { ...data.works.p[i], done: false, deadline: '2020-01-01' }
+  show(ui, data)
+  expect(screen.getByText('Overdue:').parentElement).toHaveTextContent('Overdue: 1 work past the deadline.')
 })

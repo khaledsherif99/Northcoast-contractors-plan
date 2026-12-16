@@ -27,7 +27,7 @@ export function fillFor(rows, { trade, mode, contractors, mains, names = true })
 }
 
 const Key = ({ items }) => (
-  <div className="lg">
+  <div className="lg enter">
     {items.map(([color, text]) => <span key={text}><s style={{ background: color }} />{text}</span>)}
     <span><s style={{ background: '#8a4b00', borderRadius: '50%' }} />Late or problem</span>
   </div>
@@ -61,22 +61,28 @@ export default function PlanView({ project, onUnit, selected }) {
 
   return (
     <section className="view" id="v-plan">
-      <div className="chips" id="chips" role="group" aria-label="Work">
-        {[{ id: null, name: 'All works' }, ...trades[id]].map((t) => (
-          <button className="chip" type="button" key={t.id} aria-pressed={trade === t.id} onClick={() => setTrade(t.id)}>{t.name}</button>
-        ))}
+      <div className="panel pick1">
+      <div className="cb show">
+        Show
+        <div className="chips" id="chips" role="group" aria-label="Work">
+          {[{ id: null, name: 'All works' }, ...trades[id]].map((t) => (
+            <button className="chip" type="button" key={t.id} aria-pressed={trade === t.id} onClick={() => setTrade(t.id)}>{t.name}</button>
+          ))}
+        </div>
       </div>
       {!trade && names && (
         <div className="cb">
           Color by
-          <div className="seg" role="group" aria-label="Color by">
+          <div className="seg" role="group" aria-label="Color by" style={{ '--n': 2, '--at': mode === 'progress' ? 0 : 1 }}>
             {[['progress', 'Progress'], ['contractor', 'Contractor']].map(([m, text]) => (
               <button type="button" key={m} aria-pressed={mode === m} onClick={() => setMode(m)}>{text}</button>
             ))}
           </div>
         </div>
       )}
-      <p className="hint">{wide && <span className="swipe">Swipe the plan sideways to see everything. </span>}Tap {article(project.unitWord)} to see its works.</p>
+      <Key key={trade ?? mode} items={legend} />
+      </div>
+      <p className="hint">{wide && <span className="swipe">Swipe the plan sideways to see everything. </span>}Tap {article(project.unitWord)} to {trade ? 'open it' : 'see its works'}.</p>
       <div className="pb">
         <div className="plan" style={{ minWidth: wide ? 640 : undefined, aspectRatio: `${project.planWidth}/${project.planHeight}` }}>
           {image && <img src={image} alt={project.name + ' master plan'} />}
@@ -118,7 +124,6 @@ export default function PlanView({ project, onUnit, selected }) {
           </svg>
         </div>
       </div>
-      <Key items={legend} />
     </section>
   )
 }

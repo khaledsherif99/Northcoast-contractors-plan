@@ -14,8 +14,8 @@ test('an app left open past midnight counts from the new day', () => {
   data.works.p[4].deadline = '2026-12-16'
   navigate('p', 'week')
   show(<Main />, data)
-  expect(screen.getByRole('button', { name: /Painting/ })).toHaveTextContent('(1 day)')
+  expect(screen.getByRole('button', { name: /Painting/ })).toHaveTextContent('in 1 day')
   act(() => vi.advanceTimersByTime(60_000))
-  expect(screen.getByRole('button', { name: /Painting/ })).toHaveTextContent('(today)')
+  expect(screen.getByRole('button', { name: /Painting/ })).toHaveTextContent('today')
   vi.useRealTimers()
 })

@@ -90,8 +90,8 @@ export default function Access({ onClose }) {
         )}
         {locked && <p className="hint">Admins can see and do everything. This cannot be changed.</p>}
         {GROUPS.map(([group, title]) => (
-          <fieldset className="tl" key={group}>
-            <legend>{title}</legend>
+          <fieldset className="blk tl" key={group}>
+            <legend className="sec">{title}</legend>
             {RULES.filter((r) => r.group === group).map((r) => (
               <label className="prow sw form-switch" key={r.key}>
                 <span>{r.text}{r.note && <small id={'note-' + r.key}>{r.note}</small>}</span>

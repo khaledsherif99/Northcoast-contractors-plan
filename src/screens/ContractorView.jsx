@@ -6,23 +6,26 @@ import { GmailField, SavedInput } from '../ui/fields.jsx'
 function Card({ group, gmail, onUnit }) {
   const { can, actions } = useData()
   const run = useRun()
-  const [renaming, setRenaming] = useState(false)
+  const [editing, setEditing] = useState(false)
   const { contractor, pending, total, jobs } = group
+  const rename = can.may('contractorList')
   return (
-    <article className="ccard" aria-label={contractor.name}>
+    <article className={'ccard' + (pending ? '' : ' dn')} aria-label={contractor.name}>
       <h3>
-        {renaming ? (
-          <span onBlur={() => setRenaming(false)} onKeyDown={(e) => e.key === 'Enter' && setRenaming(false)}>
-            <SavedInput className="rn" aria-label="New name" maxLength={100} autoFocus value={contractor.name} onSave={(name) => run(() => actions.renameContractor(contractor, name))} />
-          </span>
-        ) : (
-          <span className="cap" dir="auto">
-            {contractor.name} {can.may('contractorList') && <button className="lk" type="button" aria-label={'Rename ' + contractor.name} onClick={() => setRenaming(true)}>✎</button>}
-          </span>
-        )}
+        <span className="cap" dir="auto">{contractor.name}</span>
         <small>{pending ? `${pending} of ${total} left` : `all ${total} done`}</small>
+        {(rename || can.admin) && <button className="lk" type="button" aria-label={(editing ? 'Close ' : 'Edit ') + contractor.name} aria-expanded={editing} onClick={() => setEditing(!editing)}>{editing ? 'Close' : 'Edit'}</button>}
       </h3>
-      {can.admin && <GmailField kind="contractor" person={contractor} value={gmail} />}
+      {editing && (
+        <div className="cedit">
+          {rename && (
+            <label className="fl"><span>Name, in every project</span>
+              <SavedInput aria-label="New name" maxLength={100} autoFocus value={contractor.name} onSave={(name) => run(() => actions.renameContractor(contractor, name))} />
+            </label>
+          )}
+          {can.admin && <GmailField kind="contractor" person={contractor} value={gmail} />}
+        </div>
+      )}
       {jobs.map(({ trade, units }) => (
         <div className="job" key={trade.id}>
           <div dir="auto">{trade.name}</div>
@@ -48,8 +51,8 @@ export default function ContractorView({ projectId, onUnit }) {
   const label = `Search by contractor, work or ${word}`
   return (
     <section className="view enter">
-      <label className="sub" htmlFor="q">{label}</label>
-      <input className="q" id="q" type="search" dir="auto" autoComplete="off" placeholder={label} value={text} onChange={(e) => setText(e.target.value)} />
+      <input className="q" id="q" type="search" dir="auto" autoComplete="off" aria-label={label} placeholder={label} value={text} onChange={(e) => setText(e.target.value)} />
+      {groups.length > 0 && <p className="hint">Crossed out means done.</p>}
       <div className="cards">{groups.map((g) => <Card key={g.contractor.id} group={g} gmail={gmails[g.contractor.id]} onUnit={onUnit} />)}</div>
       {!groups.length && <p className="empty">{find ? 'No contractor matches.' : 'No contractors assigned yet.'}</p>}
     </section>

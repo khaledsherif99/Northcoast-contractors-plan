@@ -38,8 +38,11 @@ body.open .app{padding-bottom:68vh}
 .tl{padding-bottom:10px}.tl label{font-size:12px;color:var(--mu);display:block;margin:6px 0 4px}.prow{display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid var(--ln);font-size:14px}
 .addrow,.tnew{display:flex;gap:6px;margin-top:6px}.addrow input,.tnew input,.fl input,.q{flex:1;min-width:0;padding:9px 10px;border-radius:8px;border:1px solid var(--ln);background:var(--sf2)}
 .send{padding:0 14px;border-radius:8px;border:1px solid var(--ac);background:var(--ac);color:var(--sf);font-weight:600;min-height:40px}
-.grp h3{margin:16px 16px 4px;font-size:.9rem;display:flex;gap:8px;align-items:baseline}.grp h3 span{font-size:.75rem;font-weight:500;color:var(--mu)}
-.item{border-top:1px solid var(--ln)}.st{animation:rowin .38s cubic-bezier(.2,.8,.3,1) both;animation-delay:calc(var(--i,0)*35ms)}@keyframes rowin{from{opacity:0;transform:translateY(12px)}}
+/* each group of works is its own soft block, with a title that stands out from the works in it */
+.grp{margin-top:16px;padding:14px 8px 8px;border-radius:16px;background:var(--sf2)}.grp h3{margin:0 10px 6px;font-size:17px;font-weight:600;display:flex;gap:10px;align-items:center}.grp h3 span{margin-left:auto;font-size:14px;font-weight:400;color:var(--mu)}
+.grp h3::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--ac)}.grp.wait h3::before{background:var(--wn)}.grp.ok h3::before{background:var(--ok)}
+.grp .nm .n{font-weight:400}.grp .chev{opacity:.45}.item{border-radius:12px}.item:hover{background:color-mix(in srgb,var(--fg) 5%,transparent)}
+.st{animation:rowin .38s cubic-bezier(.2,.8,.3,1) both;animation-delay:calc(var(--i,0)*35ms)}@keyframes rowin{from{opacity:0;transform:translateY(12px)}}
 .rr{display:flex;align-items:center;min-height:56px;padding:0 4px}
 .ck{width:44px;height:44px;display:flex;align-items:center;justify-content:center;border:0;background:none;padding:0;flex:none}
 .bx{width:24px;height:24px;border-radius:7px;border:2px solid var(--mu);display:flex;align-items:center;justify-content:center;transition:background .2s,border-color .2s}.bx.d{background:var(--ac);border-color:var(--ac)}
@@ -147,7 +150,7 @@ body.open .app{padding-bottom:68vh}
 .plan img{position:absolute;inset:0;height:100%}.lot{scroll-margin:90px}label.cam{display:grid;place-items:center;cursor:pointer}.cam:focus-within{outline:3px solid #fff}
 @media(max-width:699.98px){body:has(.modal.low) .app{padding-bottom:68vh;transition:none}}
 @media(min-width:700px){.swipe{display:none}}
-.pbody>.tools,.pbody>.ban{margin-left:0;margin-right:0}.pbody>.tools{padding:10px 0 0}.pbody>.grp{margin:0 -16px}.ban{margin:8px 0 0}.sh,.grab{display:none}
+.pbody>.tools,.pbody>.ban{margin-left:0;margin-right:0}.pbody>.tools{padding:10px 0 0}.ban{margin:8px 0 0}.sh,.grab{display:none}
 .form{display:grid;gap:12px;padding:4px 0}.form p{margin:0}.gap{width:14px;flex:none}.steps .addrow,.form .addrow{margin:0}
 .fl label{font-size:12px}.fl .chip{display:inline-flex;gap:6px;align-items:center;color:var(--fg)}.fl .chip .lk,.ulist .chip .lk{min-height:28px;min-width:24px;font-size:16px;text-decoration:none}.ulist{margin-bottom:4px}
 .fl input,.addrow input{font-size:16px;min-height:44px}
@@ -200,3 +203,48 @@ main.invs{display:grid;gap:16px;align-content:start;max-width:1080px;margin:0 au
 .inv{display:grid;gap:8px;border-top:1px solid var(--ln);padding:12px 0}.invt{display:flex;align-items:flex-start;gap:12px}.invt .who{flex:1;min-width:0;display:grid;justify-items:start;overflow-wrap:anywhere}.inv .lk{min-height:44px;margin:0;justify-self:start}
 .ir{display:grid;padding:0 14px 8px 14px}.ir .prow.pick{border:0;margin:0}.ir p{margin:0;padding:4px 0}
 .gm{flex:1 1 100%}.gm span{font-size:12px;color:var(--mu)}
+
+/* ===== clearer order, and motion that shows what changed ===== */
+.pover .pst{font-size:13px;color:var(--mu);align-items:center;min-height:32px}.pover .pst b{color:var(--fg);font-size:15px;font-weight:600}.pover .lk.lt{font-size:13px;font-weight:600;color:var(--bad)}.pover .bar{margin-top:4px}
+.pover .bar b,.pbody>.bar b{animation:grow .7s cubic-bezier(.2,.8,.3,1) backwards}@keyframes grow{from{width:0}}
+.cb.show .chips{flex:1;min-width:0}.cb.show{color:var(--mu)}.cb.show .chip:not([aria-pressed=true]){color:var(--fg)}@media(min-width:1080px){.cb.show{align-items:baseline}}.mi span{text-align:end;padding-left:12px}
+/* the chosen tab slides to its new place */
+.seg button{position:relative;min-width:0}.seg button[aria-pressed="true"]{background:none;box-shadow:none}
+.seg::before{content:"";position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 6px)/var(--n));border-radius:9px;background:var(--sf);box-shadow:0 0 0 1px var(--ln);transform:translateX(calc(100%*var(--at)));transition:transform .28s cubic-bezier(.2,.8,.3,1)}
+/* a popup inside another comes from the right, and going back returns from the left */
+.modal{transition:opacity .18s}.modal-content{transition:transform .26s cubic-bezier(.2,.8,.3,1)}.modal:has(~ .modal) .modal-content{transform:translateX(-28px)}
+.modal ~ .modal .modal-content{animation-name:inright}@keyframes inright{from{transform:translateX(36px);opacity:0}}
+/* a work with steps fills up as they are ticked */
+.bx{position:relative;overflow:hidden}.bx::before{content:"";position:absolute;inset:auto 0 0;height:var(--p,0);background:var(--ac);opacity:.38;transition:height .4s cubic-bezier(.2,.8,.3,1)}.bx.d::before{display:none}
+.item.moved{animation:landed 1.8s ease-out}@keyframes landed{0%,35%{background:color-mix(in srgb,var(--ac) 20%,transparent)}}
+.pbody>.tools.last{padding:18px 0 8px;align-items:center}.tools.last>.lk{margin-left:auto;font-size:13px}
+.stpb,.ewb,.cedit{animation:vin .24s cubic-bezier(.2,.8,.3,1) both}
+.ew{padding:0;gap:0}.ewh{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:0 14px;border:0;background:none;text-align:left}.ewh .n{flex:1;min-width:0;font-weight:500}.ewh svg{color:var(--mu);transition:transform .25s}.ew.open .ewh svg{transform:rotate(180deg)}
+.ewb{display:grid;gap:14px;padding:0 14px 14px}.ewb .fl,.stpb>.fl{gap:6px}.fl .addrow input,.fl .addrow button{color:var(--fg)}.fl .addrow .send{background:none;color:var(--ac)}.fl .addrow .rmv{color:var(--mu)}.fl .addrow .rmv.armed{color:var(--sf)}
+.ccard h3 .cap{flex:1}.ccard h3 .lk{font-weight:400}.cedit{display:grid;gap:8px;padding-bottom:4px}
+.wk h3{margin:0}.wk h3 small{color:var(--mu);font-weight:500}.wk .rr{width:100%;border:0;border-top:1px solid var(--ln);background:none;padding:0;gap:10px;text-align:left}.wk .hint{margin-bottom:8px}.wk .rr:hover .n{color:var(--ac)}.wk .tag{flex:none}
+@media(max-width:699.98px){
+ .hero{height:132px}.lg{gap:4px 9px}.pover{margin-top:-8px}
+ .nbi{gap:4px;padding:6px 12px}.nb .chip{padding:7px 10px}
+ .mb{width:50px;height:46px;flex-direction:column;gap:1px;border:0;background:none}.mb span{position:static;width:auto;height:auto;clip-path:none;font-size:11px;line-height:1.2}
+}
+
+/* ===== calm blocks: each section is its own soft block, its title stands out, no lines between rows ===== */
+.blk{display:grid;gap:10px;padding:14px 16px;border-radius:16px;background:var(--sf2);min-width:0}.blk:empty{display:none}.form{gap:16px}.pbody>.blk{margin-top:16px}.pbody>.blk:first-child{margin-top:8px}
+.blk>.sec,.blk>summary{margin:0;font-size:17px;font-weight:600}.blk>legend.sec{float:left;color:var(--fg)}.blk p{margin:0}.blk .tag{font-weight:400}
+.blk input:not([type=checkbox]),.blk select,.blk .msg,.blk .ew{background:var(--sf)}.blk .msg{border-radius:12px}.blk .prow,.blk .lgi{border:0}.blk .lgi{padding:4px 0}
+.blk .mi{border:0;border-radius:10px;padding:0 10px}.blk:has(>.mi){gap:0;padding:8px}.blk:has(>.mi)>.lgi{padding:8px 10px}.mi:hover{background:color-mix(in srgb,var(--fg) 5%,transparent)}
+summary{display:flex;align-items:center;gap:10px;min-height:32px;cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}
+summary::after{content:"";width:8px;height:8px;margin:0 4px 4px auto;border:solid var(--mu);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .25s;flex:none}details[open]>summary::after{transform:rotate(225deg);margin-bottom:-4px}
+details.blk:not([open]){padding-block:10px}details.blk[open]>summary{margin-bottom:10px}details.blk>.addrow{margin-top:10px}
+.person>summary{min-height:44px}.person b{font-weight:500;overflow-wrap:anywhere}.person small{color:var(--mu)}.person>summary small{margin-left:auto;font-size:13px}.person>summary::after{margin-left:0}.person.off>summary{opacity:.6}.person>.urow{padding:4px 0 14px}.person .who{flex-basis:100%}
+.blk .stpc{border:0;border-radius:12px;margin:0 -10px;background:none}.blk .stpc.open{background:var(--sf)}.blk .stpc .fl input{background:var(--sf2)}.blk .stpc .n{font-weight:400}.blk .chev{opacity:.45}
+.panel,.ccard{border:0;border-radius:16px;padding:16px}.pick1{display:grid;gap:12px}.ccard h3,.panel h3{font-size:17px;font-weight:600}.cards{gap:16px}.ccard .lk{color:var(--mu)}.ccard.dn>h3{color:var(--mu)}.units button{border-color:transparent}.job{margin-top:12px}
+.cap1{display:flex;align-items:center;gap:10px}.cap1 small{margin-left:auto;font-size:14px}.cap1::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--ac)}.cap1.bad::before{background:var(--bad)}.cap1.amb::before{background:var(--wn)}
+.wk .rr{border:0}.wk .nm .n{font-weight:400}.view{gap:16px}.view>.lk{justify-self:start;align-self:flex-start;font-size:13px}.inv{border:0;padding:10px 0}
+fieldset.blk.tl{padding:14px 16px}details.blk{display:block}
+.pick1{grid-template-columns:minmax(0,1fr)}
+/* the contractor list: opens under its field, over what follows, and stays inside the popup */
+.cbx{position:relative}.cbx input{width:100%}.stpb:has(.opts){position:relative;z-index:2}
+.opts{position:absolute;z-index:2;top:calc(100% + 6px);left:0;right:0;max-height:232px;overflow:auto;overscroll-behavior:contain;margin:0;padding:6px;list-style:none;border:1px solid var(--ln);border-radius:12px;background:var(--sf);box-shadow:0 12px 32px rgba(0,0,0,.35);animation:vin .16s both}
+.opts li{display:flex;align-items:center;min-height:44px;padding:4px 12px;border-radius:8px;font-size:15px;color:var(--fg);cursor:pointer;overflow-wrap:anywhere}.opts li:hover,.opts li[aria-selected=true]{background:var(--sf2)}.opts .new{color:var(--ac);font-weight:500}

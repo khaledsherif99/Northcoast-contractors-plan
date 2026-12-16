@@ -16,7 +16,7 @@ export default function Menu({ section, projectId, onClose }) {
   const [leaving, setLeaving] = useState(false)
   const project = projects.find((p) => p.id === projectId)
   const may = (rule) => project && can.may(rule, projectId)
-  const item = (label, name, className = 'mi') => <button className={className} type="button" onClick={() => open(name, { projectId })}>{label}</button>
+  const item = (label, name, note, className = 'mi') => <button className={className} type="button" aria-label={label} onClick={() => open(name, { projectId })}>{label}{note && <span>{note}</span>}</button>
   const exportCalendar = () => {
     if (!works[projectId].some(inCalendar)) return toast('No unfinished work has a deadline yet')
     download(project.name + ' deadlines.ics', 'text/calendar', toIcs(project, works[projectId], trades[projectId], units[projectId], contractors))
@@ -27,31 +27,39 @@ export default function Menu({ section, projectId, onClose }) {
     <Popup title={{ project: project?.name, app: 'App', account: 'Account' }[section]} onClose={onClose}>
       {section === 'project' && (
         <>
-          {may('details') && item('Project settings', 'projectSettings')}
-          {may('weights') && item('Weights', 'weights')}
+          <div className="blk">
+          {may('details') && item('Project settings', 'projectSettings', 'Name, text and pictures')}
+          {may('weights') && item('Weights', 'weights', 'How much each work counts')}
           <button className="mi" type="button" onClick={exportCalendar}>Add deadlines to my calendar</button>
+          </div>
+          <div className="blk">
           {may('dates') && (
             <ConfirmButton className="mi risk" label="Reset all dates" confirmLabel={`Tap again to reset every date in ${project.name}`}
               onConfirm={() => run(() => actions.clearDates(projectId, works[projectId])) && onClose()} />
           )}
-          {may('deleteProjects') && item('Delete project', 'deleteProject', 'mi risk')}
+          {may('deleteProjects') && item('Delete project', 'deleteProject', '', 'mi risk')}
+          </div>
         </>
       )}
       {section === 'app' && (
         <>
-          {can.admin && item('People', 'people', 'mi phone')}
-          {can.admin && item('Roles and access', 'access')}
-          {can.may('history') && item('History', 'history', can.admin ? 'mi phone' : 'mi')}
+          <div className="blk">
+          {can.admin && item('People', 'people', 'Accounts and their projects', 'mi phone')}
+          {can.admin && item('Roles and access', 'access', 'Who sees and does what')}
+          {can.may('history') && item('History', 'history', 'Who changed what', can.admin ? 'mi phone' : 'mi')}
           {can.may('addProjects') && item('+ Add project', 'newProject')}
-          {can.admin && item('Download backup', 'backup')}
-          {can.admin && item('Restore backup', 'restore')}
+          </div>
+          <div className="blk">
+          {can.admin && item('Download backup', 'backup', 'A copy of everything')}
+          {can.admin && item('Restore backup', 'restore', 'Put a copy back')}
+          </div>
         </>
       )}
       {section === 'account' && (
-        <>
+        <div className="blk">
           <div className="lgi first"><b dir="auto">{member.name}</b><span className="role">{roles.find((r) => r.id === member.role)?.name}</span><small>{member.id}</small></div>
           <button className="mi" type="button" onClick={() => (waiting ? setLeaving(true) : signOut())}>Sign out</button>
-        </>
+        </div>
       )}
       {leaving && (
         <Popup title="Sign out?" onClose={() => setLeaving(false)}>

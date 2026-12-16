@@ -71,7 +71,7 @@ export default function Invoices({ projectId }) {
               const some = list.filter((i) => i.status === id)
               return (
                 <section className="panel" aria-label={text} key={id}>
-                  <h2>{text} <small>{some.length}</small></h2>
+                  <h2 className={'cap1 ' + id}>{text} <small>{some.length}</small></h2>
                   {some.map((i) => <Invoice key={i.id} projectId={projectId} invoice={i} list={list} mayEdit={mayEdit} />)}
                   {!some.length && <p className="empty">None</p>}
                 </section>

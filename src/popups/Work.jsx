@@ -8,6 +8,7 @@ import Popup from '../ui/Popup.jsx'
 import { DueTag, PostponedTag } from '../ui/Tags.jsx'
 import Tick from '../ui/Tick.jsx'
 import Comments from './Comments.jsx'
+import EditStep from './EditStep.jsx'
 
 const namesOf = (work, contractors) => work.contractorIds.map((id) => contractors.find((c) => c.id === id)?.name).filter(Boolean).join(' & ')
 
@@ -46,7 +47,7 @@ function Fields({ projectId, work }) {
   )
 }
 
-/** Where the inspection request of this step is. It does not count in the progress. */
+/** Where the inspection request of this step is. Approving it ticks the step. */
 function Ir({ projectId, work }) {
   const { actions, can } = useData()
   const approve = can.may('irApprove', projectId)
@@ -63,7 +64,7 @@ function Ir({ projectId, work }) {
 }
 
 function Step({ projectId, work, tradeName }) {
-  const { contractors, actions, can } = useData()
+  const { projects, contractors, actions, can } = useData()
   const [open, setOpen] = useState(false)
   const names = namesOf(work, contractors)
   return (
@@ -73,7 +74,7 @@ function Step({ projectId, work, tradeName }) {
         <button className="nm" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
           <span className="n" dir="auto">{work.step}{work.done && !can.may('tick', projectId) && ' ✓'}</span>
           <span className="sm">
-            {can.may('seeContractors') && <span className={names ? '' : 'w'} dir="auto">{names || 'Not assigned yet'}</span>}
+            {can.may('seeContractors') && <span dir="auto">{names || 'Not assigned yet'}</span>}
             {work.note && <span className="tag">{work.note}</span>}
             <DueTag left={!work.done && work.deadline ? daysLeft(work.deadline, todayIso()) : null} always={Boolean(work.start)} />
             <PostponedTag times={work.postponed} />
@@ -82,7 +83,7 @@ function Step({ projectId, work, tradeName }) {
         <span className="chev"><Chevron /></span>
       </div>
       {hasIr(tradeName, work.step) && <Ir projectId={projectId} work={work} />}
-      {open && <div className="stpb"><Fields projectId={projectId} work={work} /></div>}
+      {open && <div className="stpb"><Fields projectId={projectId} work={work} />{can.may('steps', projectId) && <div className="fl"><span>Name of this step in this {projects.find((p) => p.id === projectId).unitWord}</span><EditStep projectId={projectId} work={work} /></div>}</div>}
     </div>
   )
 }
@@ -94,42 +95,43 @@ export default function Work({ projectId, unit, row, comments, blocked, onClose 
   const trade = trades[projectId].find((t) => t.id === row.tradeId)
   const left = row.steps.filter((s) => !s.done).map((s) => s.step)
   const addSteps = (names) => run(() => actions.addSteps(projectId, unit, row, names))
+  const addStep = <AddRow label="Add step" placeholder="Add your own step" onAdd={(name) => addSteps([name])} />
   return (
     <Popup title={row.name} subtitle={unit.title} onClose={onClose}>
       <div className="form">
         {blocked && left.length > 0 && <p className="ban" role="status">Finish all steps first. Left: {left.join(', ')}</p>}
-        {['works', 'assign', 'dates', 'weights'].some(may) && <p className="hint">Changes save by themselves.</p>}
-        <h3 className="sec">{row.hasSteps ? 'Steps' : may('seeContractors') ? 'Contractor and dates' : 'Dates'} {!row.hasSteps && <DueTag left={row.daysLeft} always={row.counted} />}</h3>
-        {row.hasSteps ? row.steps.map((s) => <Step key={s.id} projectId={projectId} work={s} tradeName={row.name} />) : <Fields projectId={projectId} work={row.steps[0]} />}
-        {may('works') && (
-          <div className="steps">
-            {!row.hasSteps && (
-              <>
-                <h3 className="sec">Split into steps</h3>
-                <div className="chips">
-                  <button className="chip" type="button" onClick={() => addSteps(['First fix', 'Second fix', 'Final fix'])}>+ First, Second, Final fix</button>
-                  <button className="chip" type="button" onClick={() => addSteps(['First fix', 'Final fix'])}>+ First, Final fix</button>
-                </div>
-              </>
-            )}
-            <AddRow label="Add step" placeholder="Add your own step" onAdd={(name) => addSteps([name])} />
-          </div>
+        <section className="blk">
+          <h3 className="sec">{row.hasSteps ? 'Steps' : may('seeContractors') ? 'Contractor and dates' : 'Dates'} {!row.hasSteps && <><DueTag left={row.daysLeft} always={row.counted} /> <PostponedTag times={row.postponed} /></>}</h3>
+          {!row.hasSteps && row.steps[0].note && <p className="sub" dir="auto">{row.steps[0].note}</p>}
+          {row.hasSteps ? row.steps.map((s) => <Step key={s.id} projectId={projectId} work={s} tradeName={row.name} />) : <Fields projectId={projectId} work={row.steps[0]} />}
+          {row.hasSteps && may('steps') && addStep}
+        </section>
+        {may('seeComments') && (
+          <section className="blk">
+            <h3 className="sec">Comments <small>everyone sees the name and time</small></h3>
+            <Comments projectId={projectId} unitId={unit.id} tradeId={row.tradeId} list={comments} />
+          </section>
+        )}
+        {!row.hasSteps && may('steps') && (
+          <details className="blk">
+            <summary>Split into steps</summary>
+            <div className="chips wrap">
+              <button className="chip" type="button" onClick={() => addSteps(['First fix', 'Second fix', 'Final fix'])}>+ First, Second, Final fix</button>
+              <button className="chip" type="button" onClick={() => addSteps(['First fix', 'Final fix'])}>+ First, Final fix</button>
+            </div>
+            {addStep}
+          </details>
         )}
         {may('weights') && trade && (
-          <>
-            <h3 className="sec">Weight in the progress</h3>
+          <details className="blk">
+            <summary>Weight in the progress</summary>
             <label className="prow wt">
               <span className="sub">How much {trade.name} counts, in all of {projects.find((p) => p.id === projectId).name}</span>
               <SavedInput type="number" min="0" step="any" inputMode="decimal" aria-label="Weight" value={trade.weight} onSave={(v) => run(() => actions.setWeight(projectId, trade, v))} />
             </label>
-          </>
+          </details>
         )}
-        {may('seeComments') && (
-          <>
-            <h3 className="sec">Comments <small>everyone sees the name and time</small></h3>
-            <Comments projectId={projectId} unitId={unit.id} tradeId={row.tradeId} list={comments} />
-          </>
-        )}
+        {['steps', 'assign', 'dates', 'weights'].some(may) && <p className="hint">Changes save by themselves.</p>}
       </div>
     </Popup>
   )

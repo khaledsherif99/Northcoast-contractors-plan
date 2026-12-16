@@ -29,7 +29,8 @@ const ROWS = [
   ['tick', 'tick', (db, p) => change(db, p, { done: true })],
   ['comment', 'comment', (db, p) => setDoc(doc(db, `projects/${p}/comments/m2`), { unitId: 'u1', tradeId: null, ...words() })],
   ['works', 'add a work', (db, p) => setDoc(doc(db, `projects/${p}/works/w2`), { ...blank, ...stamp() })],
-  ['works', 'rename a step', (db, p) => change(db, p, { step: 'First fix', done: false })],
+  ['steps', 'split a work', (db, p) => change(db, p, { step: 'First fix', done: false })],
+  ['steps', 'add a step', (db, p) => setDoc(doc(db, `projects/${p}/works/w2`), { ...blank, step: 'Second fix', ...stamp() })],
   ['works', 'delete a work', (db, p) => deleteDoc(doc(db, `projects/${p}/works/w1`))],
   ['works', 'add a category', (db, p) => setDoc(doc(db, `projects/${p}/trades/t2`), { name: 'Painting', weight: 1, order: 1 })],
   ['works', 'rename a category', (db, p) => updateDoc(doc(db, `projects/${p}/trades/t1`), { name: 'Plaster' })],
@@ -79,7 +80,7 @@ describe.each(ROWS)('$key: $what', (row) => {
   })
 })
 test.each(RULES.flatMap((r) => (r.needs ?? []).map((n) => [r.key, n])))('%s does nothing without %s', async (key, needs) => {
-  await setRole(env, 'manager', { ...all, works: false, ...(key === 'invoices' && { deleteProjects: false }), [needs]: false })
+  await setRole(env, 'manager', { ...all, works: false, steps: false, ...(key === 'invoices' && { deleteProjects: false }), [needs]: false })
   for (const row of ROWS.filter((r) => r.key === key)) await assertFails(row.act(as('manager'), 'p1'))
 })
 
@@ -112,7 +113,12 @@ describe('one rule cannot do another’s job', () => {
     ['invoices', 'write a very long name', (db) => setDoc(doc(db, 'projects/p1/invoices/i2'), { ...invoice, name: 'x'.repeat(201), ...stamp() })],
     ['invoices', 'store anything else', (db) => setDoc(doc(db, 'projects/p1/invoices/i2'), { ...invoice, amount: 5, ...stamp() })],
     ['invoices', 'sign as someone else', (db) => updateDoc(doc(db, 'projects/p1/invoices/i1'), { status: 'approved', updatedBy: people.admin, updatedAt: serverTimestamp() })],
-    ['works', 'tick', (db) => change(db, 'p1', { step: 'x', done: true })],
+    ['steps', 'add a work', (db) => setDoc(doc(db, 'projects/p1/works/w2'), { ...blank, ...stamp() })],
+    ['steps', 'remove a work without steps', (db) => deleteDoc(doc(db, 'projects/p1/works/w1'))],
+    ['steps', 'approve an IR', (db) => change(db, 'p1', { irSubmitted: true, irApproved: true })],
+    ['irApprove', 'tick without approving', (db) => change(db, 'p1', { done: true })],
+    ['irApprove', 'approve and reopen', (db) => change(db, 'p1', { irSubmitted: true, irApproved: true, done: false, step: 'x' })],
+    ['steps', 'tick', (db) => change(db, 'p1', { step: 'x', done: true })],
     ['works', 'add a finished work', (db) => setDoc(doc(db, 'projects/p1/works/w2'), { ...blank, done: true, ...stamp() })],
     ['works', 'add a work with a contractor', (db) => setDoc(doc(db, 'projects/p1/works/w2'), { ...blank, contractorIds: ['c1'], ...stamp() })],
     ['works', 'add a work with a date', (db) => setDoc(doc(db, 'projects/p1/works/w2'), { ...blank, deadline: '2027-01-01', ...stamp() })],
@@ -177,6 +183,27 @@ test('only admins see or change calendar addresses', async () => {
   for (const t of tries(as('manager'))) await assertFails(t())
   for (const t of tries(as('off'))) await assertFails(t())
   for (const t of tries(as('admin'))) await assertSucceeds(t())
+})
+describe('steps', () => {
+  const stored = (fields) => env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), 'projects/p1/works/w1'), fields))
+  test('a ticked step can be renamed and keeps its tick; it can be removed', async () => {
+    await stored({ step: 'First fix', done: true })
+    await setRole(env, 'manager', { steps: true })
+    await assertSucceeds(change(as('manager'), 'p1', { step: 'Fix one' }))
+    await assertSucceeds(deleteDoc(doc(as('manager'), 'projects/p1/works/w1')))
+  })
+  test.each([[{ works: true }, true], [{ works: true, steps: false }, false], [{}, false]])('a role with %o may change steps: %s', async (rules, may) => {
+    await setRole(env, 'manager', rules)
+    await (may ? assertSucceeds : assertFails)(change(as('manager'), 'p1', { step: 'First fix' }))
+  })
+  test('approving ticks the step, taking it back reopens it, without the right to tick', async () => {
+    await setRole(env, 'manager', { irSubmit: true, irApprove: true })
+    const db = as('manager')
+    await assertSucceeds(change(db, 'p1', { irSubmitted: true, irApproved: true, done: true }))
+    await assertFails(change(db, 'p1', { done: false }))
+    await assertSucceeds(change(db, 'p1', { irApproved: false, done: false }))
+    await assertFails(change(db, 'p1', { irSubmitted: false, done: true }))
+  })
 })
 test('an approved IR can be taken back only by someone who may approve', async () => {
   await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), 'projects/p1/works/w1'), { irSubmitted: true, irApproved: true }))

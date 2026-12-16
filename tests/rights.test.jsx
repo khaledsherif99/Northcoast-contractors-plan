@@ -37,9 +37,8 @@ describe.each([
   ['seeContractors', 'By contractor tab', <Main />, button('By contractor')],
   ['seeContractors', 'Color by', <Main />, text('Color by')],
   ['seeContractors', 'names on works', unit, text(/Ann Lee/)],
-  ['seeContractors', 'Assign contractor', unit, text('Assign contractor')],
   ['seeContractors', 'names in a work', unit, text('Contractor'), openWork('Block works')],
-  ['seeContractors', 'names in This week', <Main />, button(/Painting · Ann/), tap(/This week/)],
+  ['seeContractors', 'names in This week', <Main />, button(/^Painting.*Ann Lee/), tap(/This week/)],
   ['seeComments', 'Notes', unit, button(/^Notes/)],
   ['seeComments', 'comment count', unit, text('1 comment')],
   ['seeComments', 'comments in a work', unit, button('Send'), openWork('Block works')],
@@ -54,14 +53,16 @@ describe.each([
   ['seeInvoices', 'section on Home', <Home />, () => screen.queryByRole('heading', { name: 'Invoices' })],
   ['invoices', 'form', <Invoices projectId="p" />, label('Code')],
   ['works', 'Edit works', unit, button(/^Edit works/)],
-  ['works', 'steps', unit, label('Add step'), openWork('Block works')],
+  ['works', 'add a work', unit, label('New work'), tap(/^Edit works|^Edit steps/)],
+  ['steps', 'in Edit works', unit, label('New step in Electric'), async (user) => { await tap(/^Edit works|^Edit steps/)(user); await tap(/^Electric ?3 steps$/)(user) }],
+  ['steps', 'in a work', unit, label('Add step'), openWork('Block works')],
+  ['steps', 'in an opened step', unit, button('Remove Final walls'), async (user) => { await openWork('Electric')(user); await openWork('Final walls')(user) }],
   ['assign', 'contractor field', unit, () => screen.queryByRole('combobox', { name: 'Contractor' }), openWork('Block works')],
-  ['contractorList', 'rename', <Main />, button('Rename Ann Lee'), tap('By contractor')],
+  ['contractorList', 'rename', <Main />, button('Edit Ann Lee'), tap('By contractor')],
   ['dates', 'date fields', unit, label('Deadline'), openWork('Block works')],
   ['dates', 'reset in a unit', unit, button(/^Reset dates/)],
   ['dates', 'reset in This week', <Main />, button(/^Reset all dates and problems/), tap(/This week/)],
   ['dates', 'reset in the menu', menu('project'), button('Reset all dates')],
-  ['weights', 'button', <Main />, button('Weights')],
   ['weights', 'menu item', menu('project'), button('Weights')],
   ['weights', 'field in a work', unit, label('Weight'), openWork('Block works')],
   ['details', 'settings', menu('project'), button('Project settings')],
@@ -111,7 +112,7 @@ test('without the right to add contractors only known names are accepted', async
 test.each([['history', 'History'], ['addProjects', '+ Add project']])('App holds only what %s allows', async (key, name) => {
   const { user } = show(<Main />, person({ ...NONE, [key]: true }))
   await user.click(screen.getByRole('button', { name: 'App' }))
-  const items = within(screen.getByRole('dialog', { name: 'App' })).getAllByRole('button').map((b) => b.textContent).filter((t) => t && t !== '×')
+  const items = within(screen.getByRole('dialog', { name: 'App' })).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent).filter((t) => t !== 'Close')
   expect(items).toEqual([name])
 })
 test('on a computer, App is not empty for someone who only has History', async () => {

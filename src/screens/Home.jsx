@@ -26,7 +26,6 @@ function Card({ project, index }) {
           <span>{done} done</span>
           {late > 0 && <span className="lt">{late} late</span>}
         </span>
-        <span className="pgo">Open →</span>
       </span>
     </button>
   )
@@ -39,7 +38,6 @@ function InvoiceCard({ project, index }) {
       <span className="pcs">
         <span className="h3" dir="auto">{project.name}</span>
         <span className="pst">{STATUSES.map(([id, text]) => <span key={id}>{list ? list.filter((i) => i.status === id).length : '…'} {text}</span>)}</span>
-        <span className="pgo">Open →</span>
       </span>
     </button>
   )

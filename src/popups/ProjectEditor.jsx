@@ -83,12 +83,17 @@ export default function ProjectEditor({ onClose }) {
   return (
     <Popup title="Add project" onClose={leave} wide>
       <div className="form">
+        <section className="blk">
         <h3 className="sec">1. Details</h3>
         {field('name', 'Name', 'Project name, e.g. Palm Hills')}
         {field('description', 'Description', 'Short description (optional)')}
         {field('unitWord', 'What do you call one unit? (villa, building...)', 'villa, building, entrance...')}
+        </section>
+        <section className="blk">
         <h3 className="sec">2. Works</h3>
         {field('works', 'Works for every unit, with a comma between them. You can change them later.')}
+        </section>
+        <section className="blk">
         <h3 className="sec">3. Plan</h3>
         <label className="fl"><span>Picture of the master plan</span><input className="fi" type="file" accept="image/*" onChange={choose} /></label>
         {plan && (
@@ -122,6 +127,7 @@ export default function ProjectEditor({ onClose }) {
             </div>
           </>
         )}
+        </section>
         <p className="err" role="alert">{error}</p>
         <button className="big" type="button" onClick={create}>Create project</button>
       </div>

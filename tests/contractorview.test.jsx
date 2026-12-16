@@ -25,7 +25,7 @@ test('renaming to a used name is refused and explained', async () => {
   const data = makeData()
   data.actions.renameContractor.mockImplementation(() => { throw new Error('This name is already used') })
   const { user, toast } = start(data)
-  await user.click(screen.getByRole('button', { name: 'Rename Ann Lee' }))
+  await user.click(screen.getByRole('button', { name: 'Edit Ann Lee' }))
   const input = screen.getByRole('textbox', { name: 'New name' })
   await user.clear(input)
   await user.type(input, 'Bob Roy{Enter}')
@@ -35,5 +35,5 @@ test('renaming to a used name is refused and explained', async () => {
 })
 test('a supervisor cannot rename', () => {
   start(makeData({ role: 'supervisor' }))
-  expect(screen.queryByRole('button', { name: /Rename/ })).toBeNull()
+  expect(screen.queryByRole('button', { name: /^Edit/ })).toBeNull()
 })

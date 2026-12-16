@@ -78,9 +78,11 @@ export function makeActions({ db, member, data, onCommit }) {
     // approved means it was submitted; taking back the submission takes back the approval
     setIr(p, w, key, value) {
       const approved = key === 'irApproved'
-      saveWork(p, w, `IR ${approved ? 'approved' : 'submitted'}${value ? '' : ', taken back'}: ${where(p, w)}`, {
-        irSubmitted: value || approved, ...((approved || w.irApproved) && { irApproved: value && approved }),
-      })
+      const change = { irSubmitted: value || approved }
+      // an approved step is done, and open again when the approval is taken back
+      if (approved || w.irApproved) change.irApproved = change.done = value && approved
+      const tick = change.done === undefined || change.done === w.done ? '' : change.done ? ', marked done' : ', reopened'
+      saveWork(p, w, `IR ${approved ? 'approved' : 'submitted'}${value ? '' : ', taken back'}${tick}: ${where(p, w)}`, change)
     },
     setStart: (p, w, start) => saveWork(p, w, `start of ${where(p, w)}: ${start ?? 'none'}`, { start }),
     setDeadline(p, w, deadline) {
@@ -126,7 +128,7 @@ export function makeActions({ db, member, data, onCommit }) {
     },
     removeStep(p, w) {
       const alone = !worksOf(p).some((x) => x.id !== w.id && x.unitId === w.unitId && x.tradeId === w.tradeId)
-      if (alone) return saveWork(p, w, `removed step: ${where(p, w)}`, { step: '', done: false })
+      if (alone) return saveWork(p, w, `removed step: ${where(p, w)}`, { step: '', done: false, ...((w.irSubmitted || w.irApproved) && { irSubmitted: false, irApproved: false }) })
       save(p, `removed step: ${where(p, w)}`, (b) => b.delete(inside(p, 'works', w.id)))
     },
     removeCategory: (p, unit, row) =>
@@ -209,7 +211,9 @@ export function makeActions({ db, member, data, onCommit }) {
     /** changes: {rule: on}. Only these are written, so two admins do not undo each other. */
     saveRules(role, changes) {
       const texts = (on) => RULES.filter((r) => changes[r.key] === on).map((r) => `switched ${on ? 'on' : 'off'} ${r.text}`)
-      const fields = Object.fromEntries(Object.entries(changes).map(([key, on]) => ['rules.' + key, on]))
+      // an older role takes steps from works: store it, so changing works leaves steps as shown
+      const stored = 'works' in changes ? { steps: role.rules.steps === true, ...changes } : changes
+      const fields = Object.fromEntries(Object.entries(stored).map(([key, on]) => ['rules.' + key, on]))
       return saveNow(`${role.name}: ${[...texts(false), ...texts(true)].join(', ')}`, (tx) => tx.update(at('roles', role.id), fields))
     },
     async removeRole(role) {

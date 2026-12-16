@@ -50,15 +50,48 @@ export function AddRow({ label, placeholder, button = '+ Add', onAdd, maxLength 
 
 const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase()
 
+/** Type to search, then pick. A new name is added only on purpose: half a search must not become a contractor. */
 export function ContractorInput({ ids, contractors, onChange, onNew }) {
   const id = useId()
+  const [text, setText] = useState('')
+  const [open, setOpen] = useState(false)
+  const [at, setAt] = useState(-1) // the option chosen with the arrow keys
   const people = ids.map((c) => contractors.find((x) => x.id === c)).filter(Boolean)
-  const { shown, setDraft, commit } = useDraft('', (text) => {
-    if (!text.trim()) return
-    const found = contractors.find((c) => same(c.name, text))
-    const chosen = found?.id ?? onNew(text.trim())
-    if (chosen && !ids.includes(chosen)) onChange([...ids, chosen])
-  })
+  const find = text.trim()
+  const options = contractors.filter((c) => !ids.includes(c.id) && c.name.toLowerCase().includes(find.toLowerCase())).map((c) => ({ id: c.id, text: c.name }))
+  const known = contractors.find((c) => same(c.name, find))
+  if (find && !known) options.push({ id: null, text: `+ Add “${find}” as a new contractor` })
+  const shown = open && options.length > 0
+  const reset = () => {
+    setText('')
+    setAt(-1)
+    setOpen(false)
+  }
+  const pick = (chosen) => {
+    const added = chosen ?? onNew(find)
+    if (added && !ids.includes(added)) onChange([...ids, added])
+    reset()
+  }
+  const leave = () => {
+    setOpen(false)
+    setAt(-1)
+    if (known) pick(known.id)
+  }
+  const key = (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      setOpen(true)
+      const next = at + (e.key === 'ArrowDown' ? 1 : -1)
+      setAt(next < 0 ? options.length - 1 : next % options.length || 0)
+    } else if (e.key === 'Enter') {
+      if (shown && options[at]) pick(options[at].id)
+      else if (known || options.length === 1) find && pick(known?.id ?? options[0].id)
+      else if (find) setAt(0) // some names match: show the first instead of guessing
+    } else if (e.key === 'Escape' && shown) {
+      e.stopPropagation() // closes the list, not the popup
+      setOpen(false)
+    }
+  }
   return (
     <div className="fl">
       <label htmlFor={id}>Contractor</label>
@@ -72,9 +105,20 @@ export function ContractorInput({ ids, contractors, onChange, onNew }) {
           ))}
         </div>
       )}
-      <input id={id} dir="auto" list={id + 'l'} autoComplete="off" maxLength={100} placeholder={people.length ? 'Add another' : 'Contractor name'}
-        value={shown} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === 'Enter' && commit()} />
-      <datalist id={id + 'l'}>{contractors.filter((c) => !ids.includes(c.id)).map((c) => <option key={c.id} value={c.name} />)}</datalist>
+      <div className="cbx">
+        <input id={id} dir="auto" role="combobox" aria-expanded={shown} aria-controls={id + 'l'} aria-autocomplete="list" aria-activedescendant={shown && options[at] ? id + at : undefined}
+          autoComplete="off" maxLength={100} placeholder={people.length ? 'Add another' : 'Search or type a name'} value={text}
+          onFocus={() => setOpen(true)} onClick={() => setOpen(true)} onBlur={leave} onKeyDown={key}
+          onChange={(e) => { setText(e.target.value); setAt(-1); setOpen(true) }} />
+        {shown && (
+          <ul className="opts" id={id + 'l'} role="listbox" aria-label="Contractors" onMouseDown={(e) => e.preventDefault()}>
+            {options.map((o, i) => (
+              <li key={o.id ?? 'new'} id={id + i} role="option" aria-selected={i === at} className={o.id ? '' : 'new'} dir="auto"
+                ref={i === at ? (el) => el?.scrollIntoView?.({ block: 'nearest' }) : undefined} onClick={() => pick(o.id)}>{o.text}</li>
+            ))}
+          </ul>
+        )}
+      </div>
     </div>
   )
 }
