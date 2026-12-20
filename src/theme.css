@@ -248,3 +248,37 @@ fieldset.blk.tl{padding:14px 16px}details.blk{display:block}
 .cbx{position:relative}.cbx input{width:100%}.stpb:has(.opts){position:relative;z-index:2}
 .opts{position:absolute;z-index:2;top:calc(100% + 6px);left:0;right:0;max-height:232px;overflow:auto;overscroll-behavior:contain;margin:0;padding:6px;list-style:none;border:1px solid var(--ln);border-radius:12px;background:var(--sf);box-shadow:0 12px 32px rgba(0,0,0,.35);animation:vin .16s both}
 .opts li{display:flex;align-items:center;min-height:44px;padding:4px 12px;border-radius:8px;font-size:15px;color:var(--fg);cursor:pointer;overflow-wrap:anywhere}.opts li:hover,.opts li[aria-selected=true]{background:var(--sf2)}.opts .new{color:var(--ac);font-weight:500}
+
+/* projects on Home: one in the middle at a time, swiped, scrolled or stepped with the arrows */
+.car{display:grid;gap:10px}
+.cart{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;padding:6px max(7%,calc(50% - 320px)) 16px;scroll-padding-inline:max(7%,calc(50% - 320px))}
+.cart::-webkit-scrollbar{display:none}
+.cars{flex:0 0 min(86%,640px);scroll-snap-align:center;scroll-snap-stop:always;display:flex}.cars .pc{flex:1;width:100%}
+.carn{display:flex;align-items:center;justify-content:center;gap:12px}
+.carb{width:44px;height:44px;flex:none;border-radius:50%;border:1px solid var(--ln);background:var(--sf);color:var(--fg);font-size:24px;line-height:1;display:none;align-items:center;justify-content:center}
+.carb:disabled{opacity:.35}[dir="rtl"] .carb span{display:inline-block;transform:scaleX(-1)}
+@media(hover:hover) and (pointer:fine){.carb{display:inline-flex}}
+.carc{font:500 13px var(--fm);color:var(--mu);min-width:3.5em;text-align:center}
+.dots{display:flex;gap:2px}.dots button{width:24px;height:24px;border:0;padding:0;background:none;display:grid;place-items:center}
+.dots button::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--ln);transition:background .2s,transform .2s}
+.dots button[aria-current="true"]::before{background:var(--ac);transform:scale(1.25)}
+.cart:focus-visible,.carb:focus-visible,.dots button:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.cart{scroll-behavior:auto}}
+
+/* invoices and VO: a checklist table that scrolls sideways on a phone */
+.tblw{position:relative;overflow-x:auto;background:var(--sf);border:1px solid var(--ln);border-radius:12px;-webkit-overflow-scrolling:touch}
+.tblw:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.tbl{width:100%;min-width:760px;border-collapse:separate;border-spacing:0;font-size:14px}
+.tbl th,.tbl td{padding:10px 12px;border-bottom:1px solid var(--ln);text-align:start;vertical-align:middle}
+.tbl tbody tr:last-child>*{border-bottom:0}
+.tbl thead th{font-size:12px;font-weight:600;color:var(--mu);background:var(--sf2);white-space:normal;line-height:1.25}
+.tbl tbody th{font-weight:600;overflow-wrap:anywhere}
+.tbl>*>tr>:first-child{position:sticky;inset-inline-start:0;background:var(--sf);z-index:1}.tbl thead tr>:first-child{background:var(--sf2)}
+.tbc{text-align:center}.tbck{display:flex;align-items:center;justify-content:center;gap:10px;min-height:44px;margin:0;cursor:pointer}
+.tbc .form-check-input{width:22px;height:22px;margin:0;flex:none;cursor:pointer}.tbc .form-check-input:disabled{cursor:default;opacity:.7}
+.tbct{display:grid;font-size:13px;flex:1;min-width:0;overflow-wrap:anywhere;text-align:start}.tbct b{font-weight:600}
+.tbd{font-family:var(--fm);font-size:12px;color:var(--mu);white-space:nowrap}
+.invs>*{min-width:0}
+.edr td{background:var(--sf2)}.edr .invnew,.edr .vonew{position:sticky;inset-inline-start:12px;max-width:min(640px,calc(100vw - 64px))}
+.vot{min-width:220px;max-width:360px;font-weight:400!important}.vot span{display:block;white-space:pre-wrap}.von{font:500 11px var(--fm);color:var(--mu)}
+.vonew{display:grid;gap:10px}.vonew textarea{width:100%;font-size:14px;color:var(--fg);resize:vertical}.vonew .send{min-height:44px;justify-self:start}.vonew .lk{justify-self:start;min-height:44px}

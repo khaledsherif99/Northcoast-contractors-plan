@@ -6,7 +6,7 @@ import { makeData, show } from './helpers.jsx'
 
 test('a project card shows weighted progress, units and late works', () => {
   const data = makeData()
-  data.works.p[4].deadline = '2020-01-01'
+  Object.assign(data.works.p[4], { start: '2019-12-01', deadline: '2020-01-01' })
   show(<Home />, data)
   const card = within(screen.getAllByRole('button', { name: /Alpha/ })[0])
   // 1A: (3 + 5×2/3) / 8 = 79%, 2A: 0%, average 40%

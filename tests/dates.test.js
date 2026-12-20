@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest'
-import { daysLeft, dueStatus, todayIso } from '../src/logic/dates.js'
+import { daysLeft, dueStatus, started, startsIn, todayIso } from '../src/logic/dates.js'
 
 const today = '2026-12-15'
-const due = (deadline, done = false) => dueStatus({ done, deadline }, today)
+const due = (deadline, done = false, start = '2026-12-01') => dueStatus({ done, deadline, start }, today)
 
 test('today is the local calendar day', () => {
   expect(todayIso(new Date(2026, 0, 5, 23, 59))).toBe('2026-01-05')
@@ -23,4 +23,20 @@ test('due soon from today up to 3 days ahead', () => {
 test('finished work and work without a deadline are never due', () => {
   expect(due('2026-12-01', true)).toBe(null)
   expect(due(null)).toBe(null)
+})
+test('the count runs only from the start date on', () => {
+  expect(due('2026-12-01', false, null)).toBe(null) // no start date: not started, never late
+  expect(dueStatus({ done: false, deadline: '2026-12-01' }, today)).toBe(null) // older works may lack the field
+  expect(due('2026-12-16', false, '2026-12-16')).toBe(null) // starts tomorrow
+  expect(due('2026-12-16', false, '2026-12-15')).toBe('soon') // starts today
+  expect(due('2026-12-14', false, '2026-12-15')).toBe('late')
+})
+test('days until the start', () => {
+  expect(started({ start: '2026-12-15' }, today)).toBe(true)
+  expect(started({ start: '2026-12-16' }, today)).toBe(false)
+  expect(started({ start: null }, today)).toBe(false)
+  expect(startsIn({ start: '2026-12-20' }, today)).toBe(5)
+  expect(startsIn({ start: '2026-12-20', done: true }, today)).toBe(null)
+  expect(startsIn({ start: '2026-12-10' }, today)).toBe(null)
+  expect(startsIn({ start: null }, today)).toBe(null)
 })

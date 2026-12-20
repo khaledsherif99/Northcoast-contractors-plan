@@ -36,6 +36,7 @@ test('restoring into an empty database gives everything back, with original auth
   const backup = JSON.parse(JSON.stringify(await exportAll(admin())))
   expect(checkBackup(JSON.stringify(backup)).ok).toBe(true)
   expect(backup.docs.length).toBeGreaterThan(1200)
+  for (const path of ['projects/p1/vo/v1', 'projects/p2/vo/v1', 'projects/p1/invoices/i1']) expect(backup.docs.map((d) => d.path)).toContain(path)
   await emptied()
   const steps = []
   const result = await restoreAll(admin(), backup, people.admin, (done, all) => steps.push([done, all]))

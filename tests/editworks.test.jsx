@@ -64,3 +64,17 @@ test('adds a step under a work', async () => {
   const [project, unit, row, names] = data.actions.addSteps.mock.calls[0]
   expect([project, unit.id, row.name, names]).toEqual(['p', '1A', 'Plastering', ['Primer']])
 })
+test('sets the start date of each step, for who may set dates', async () => {
+  const { user, data } = start()
+  await openWork(user)
+  const field = screen.getByLabelText('Start of Final walls')
+  await user.type(field, '2027-01-05')
+  await user.tab()
+  expect(data.actions.setStart).toHaveBeenCalledWith('p', data.works.p[3], '2027-01-05')
+  expect(screen.getByLabelText('Start of First fix')).toBeVisible()
+})
+test('no start dates without the right to set dates', async () => {
+  const { user } = start(makeData({ role: 'manager', rules: { dates: false } }))
+  await openWork(user)
+  expect(screen.queryByLabelText(/^Start of/)).toBeNull()
+})

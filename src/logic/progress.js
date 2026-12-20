@@ -1,4 +1,4 @@
-import { daysLeft, dueStatus, notStarted, startsIn } from './dates.js'
+import { daysLeft, dueStatus, started, startsIn } from './dates.js'
 
 const byOrder = (a, b) => (a.order ?? 0) - (b.order ?? 0)
 
@@ -9,8 +9,10 @@ export function buildRows(works, trades, unitId, today) {
     .map(([tradeId, list]) => {
       const trade = trades.find((t) => t.id === tradeId) ?? { name: 'Unnamed work', weight: 1, order: Infinity }
       const steps = list.sort(byOrder)
-           const open = steps.filter((s) => !s.done && s.deadline && !notStarted(s, today)).map((s) => daysLeft(s.deadline, today))
-      const later = steps.filter((s) => notStarted(s, today)).map((s) => startsIn(s, today))
+      // the count runs only for steps whose start date has come
+      const running = steps.filter((s) => !s.done && started(s, today))
+      const open = running.filter((s) => s.deadline).map((s) => daysLeft(s.deadline, today))
+      const later = steps.map((s) => startsIn(s, today)).filter((n) => n !== null)
       const due = steps.map((s) => dueStatus(s, today))
       return {
         tradeId,
@@ -25,8 +27,10 @@ export function buildRows(works, trades, unitId, today) {
         late: due.includes('late'),
         soon: due.includes('soon'),
         daysLeft: open.length ? Math.min(...open) : null,
-            startsIn: later.length ? Math.min(...later) : null,
-        counted: steps.some((s) => !s.done && s.start && s.deadline && !notStarted(s, today)),
+        // open, and no step has reached its start date: no countdown and no late or soon yet
+        notStarted: !steps.every((s) => s.done) && !running.length,
+        startsIn: later.length ? Math.min(...later) : null,
+        counted: open.length > 0,
         postponed: Math.max(...steps.map((s) => s.postponed)),
       }
     })

@@ -10,6 +10,7 @@ import Crash from './ui/Crash.jsx'
 import Home from './screens/Home.jsx'
 import Invoices from './screens/Invoices.jsx'
 import Project from './screens/Project.jsx'
+import Vo from './screens/Vo.jsx'
 import SignIn from './screens/SignIn.jsx'
 import { useRoute } from './ui/history.js'
 import NavBar from './ui/NavBar.jsx'
@@ -35,6 +36,7 @@ export function Main() {
       <NavBar projectId={current} />
       {!current ? <Home />
         : tab === 'invoices' && can.may('seeInvoices', projectId) ? <Invoices key={projectId} projectId={projectId} />
+          : tab === 'vo' && can.may('seeVo', projectId) ? <Vo key={projectId} projectId={projectId} />
           : <Project key={projectId} projectId={projectId} tab={tab} />}
       {Shown && <Shown key={popup.name + JSON.stringify(popup.props)} {...popup.props} onClose={() => open(null)} />}
     </OpenContext>

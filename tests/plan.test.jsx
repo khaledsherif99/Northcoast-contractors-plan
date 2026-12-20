@@ -40,7 +40,7 @@ test('units open by click, Enter and Space, and say their progress', async () =>
 })
 test('a late or often postponed unit is marked', () => {
   const data = makeData()
-  data.works.p[3].deadline = '2020-01-01'
+  Object.assign(data.works.p[3], { start: '2019-12-01', deadline: '2020-01-01' })
   data.works.p[4].postponed = 3
   start(data)
   expect(screen.getByRole('button', { name: /Unit 1A.*late or problem/ })).toBeInTheDocument()

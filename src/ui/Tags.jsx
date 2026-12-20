@@ -8,6 +8,10 @@ export function DueTag({ left, always }) {
   if (left > 3) return <span className="tag">{days(left)} left</span>
   return left < 0 ? <span className="tag bad">Late {days(-left)}</span> : <span className="tag amb">{left ? `Due in ${days(left)}` : 'Due today'}</span>
 }
+/** Instead of the countdown, before the start date: `days` until it starts, or null without a start date. */
+export function StartTag({ days: n }) {
+  return <span className="tag">{n ? `Starts in ${days(n)}` : 'Not started'}</span>
+}
 export function PostponedTag({ times }) {
   if (!times) return null
   const problem = times >= PROBLEM

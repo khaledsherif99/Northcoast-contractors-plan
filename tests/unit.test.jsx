@@ -41,7 +41,7 @@ describe('done rule', () => {
 
 test('each step shows its own contractor and deadline', async () => {
   const data = makeData()
-  data.works.p[3].deadline = '2020-01-01'
+  Object.assign(data.works.p[3], { start: '2019-12-01', deadline: '2020-01-01' })
   const { user } = show(ui, data)
   await openWork(user, 'Plastering')
   const popup = within(screen.getByRole('dialog', { name: 'Plastering' }))
@@ -73,6 +73,34 @@ describe('countdown', () => {
   test('only a deadline shows nothing until 3 days before', () => {
     withDates(0, { deadline: day(12) })
     expect(screen.queryByText(/days left/)).toBeNull()
+  })
+  test.each([
+    ['no start date', { deadline: day(-5) }, 'Not started'],
+    ['a start date still ahead', { start: day(4), deadline: day(-5) }, 'Starts in 4 days'],
+    ['a start date tomorrow', { start: day(1), deadline: day(2) }, 'Starts in 1 day'],
+  ])('with %s the count has not begun: no late or soon', async (_, dates, text) => {
+    const { user } = withDates(0, dates)
+    expect(row('Block works')).not.toHaveTextContent(/Late|Due/)
+    expect(screen.queryByText(/Overdue/)).toBeNull()
+    await openWork(user, 'Block works')
+    const popup = within(screen.getByRole('dialog', { name: 'Block works' }))
+    expect(popup.getByText(text)).toBeVisible()
+    expect(popup.queryByText(/Late|Due|left/)).toBeNull()
+  })
+  test('the count begins on the start date itself', async () => {
+    const { user } = withDates(0, { start: day(0), deadline: day(-1) })
+    expect(within(row('Block works')).getByText('Late 1 day')).toBeVisible()
+    await openWork(user, 'Block works')
+    expect(screen.queryByText(/Not started|Starts in/)).toBeNull()
+  })
+  test('a step not started yet says so, next to one that runs', async () => {
+    const data = makeData()
+    Object.assign(data.works.p[3], { start: day(-3), deadline: day(12) })
+    Object.assign(data.works.p[2], { done: false, start: day(2), deadline: day(5) })
+    const { user } = show(ui, data)
+    await openWork(user, 'Plastering')
+    expect(screen.getByRole('group', { name: 'Final walls' })).toHaveTextContent('12 days left')
+    expect(screen.getByRole('group', { name: 'Final ceiling' })).toHaveTextContent('Starts in 2 days')
   })
   test('a finished work shows nothing', () => {
     withDates(0, { start: day(-9), deadline: day(12), done: true })
@@ -263,7 +291,7 @@ test('a work that becomes done is marked in its new group', () => {
 })
 test('one work with two late steps is one overdue work', () => {
   const data = makeData()
-  for (const i of [2, 3]) data.works.p[i] = { ...data.works.p[i], done: false, deadline: '2020-01-01' }
+  for (const i of [2, 3]) data.works.p[i] = { ...data.works.p[i], done: false, start: '2019-12-01', deadline: '2020-01-01' }
   show(ui, data)
   expect(screen.getByText('Overdue:').parentElement).toHaveTextContent('Overdue: 1 work past the deadline.')
 })

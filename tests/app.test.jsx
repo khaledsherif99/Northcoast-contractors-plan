@@ -11,7 +11,7 @@ test('a signed-out visitor sees the sign-in screen', async () => {
 test('an app left open past midnight counts from the new day', () => {
   vi.useFakeTimers({ now: new Date(2026, 11, 15, 23, 59, 30) })
   const data = makeData()
-  data.works.p[4].deadline = '2026-12-16'
+  Object.assign(data.works.p[4], { start: '2026-12-01', deadline: '2026-12-16' })
   navigate('p', 'week')
   show(<Main />, data)
   expect(screen.getByRole('button', { name: /Painting/ })).toHaveTextContent('in 1 day')

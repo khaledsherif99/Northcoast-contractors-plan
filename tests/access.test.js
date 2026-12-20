@@ -6,9 +6,9 @@ const can = (member, rules, projects = [{ id: 'p', people: ['me'] }, { id: 'q', 
   makeCan({ id: 'me', ...member }, rules ? [{ id: 'r', rules }] : [], projects)
 
 test('starting values', () => {
-  expect(RULES).toHaveLength(20)
+  expect(RULES).toHaveLength(22)
   expect(STARTING_ROLES.map((r) => r.name)).toEqual(['Admin', 'Project manager', 'Manager', 'Supervisor'])
-  for (const r of STARTING_ROLES) expect(r.rules).not.toHaveProperty('seeInvoices') // private until the admin decides
+  for (const r of STARTING_ROLES) for (const k of ['seeInvoices', 'invoices', 'seeVo', 'vo']) expect(r.rules).not.toHaveProperty(k) // private until the admin decides
   expect(Object.keys(role('supervisor').rules).sort()).toEqual(['chat', 'comment', 'irSubmit', 'seeComments', 'seeContractors', 'tick'])
   expect(Object.keys(role('manager').rules).sort()).toEqual(
     ['assign', 'chat', 'comment', 'contractorList', 'dates', 'details', 'irApprove', 'irSubmit', 'seeComments', 'seeContractors', 'steps', 'tick', 'weights', 'works'])
@@ -54,8 +54,18 @@ test('only lost sight counts as lost', () => {
   expect(lostAccess({ rules: ['tick'], projects: [] }, { rules: [], projects: [] })).toEqual({ rules: [], projects: [] })
 })
 test('deleting projects needs sight of everything that goes with them', () => {
-  expect(setRule({}, 'deleteProjects', true)).toEqual({ deleteProjects: true, seeComments: true, seeInvoices: true })
-  expect(setRule({ deleteProjects: true, seeComments: true, seeInvoices: true, invoices: true }, 'seeInvoices', false))
-    .toEqual({ deleteProjects: false, seeComments: true, seeInvoices: false, invoices: false })
+  expect(setRule({}, 'deleteProjects', true)).toEqual({ deleteProjects: true, seeComments: true, seeInvoices: true, seeVo: true })
+  expect(setRule({ deleteProjects: true, seeComments: true, seeInvoices: true, seeVo: true, invoices: true }, 'seeInvoices', false))
+    .toEqual({ deleteProjects: false, seeComments: true, seeInvoices: false, seeVo: true, invoices: false })
+  expect(setRule({ deleteProjects: true, seeComments: true, seeInvoices: true, seeVo: true, vo: true }, 'seeVo', false))
+    .toEqual({ deleteProjects: false, seeComments: true, seeInvoices: true, seeVo: false, vo: false })
   expect(can({ role: 'r' }, { deleteProjects: true, seeComments: true }).may('deleteProjects', 'p')).toBe(false)
+  expect(can({ role: 'r' }, { deleteProjects: true, seeComments: true, seeInvoices: true }).may('deleteProjects', 'p')).toBe(false)
+})
+test('VO needs sight of the VO list, and works only on assigned projects', () => {
+  expect(setRule({}, 'vo', true)).toEqual({ vo: true, seeVo: true })
+  expect(can({ role: 'r' }, { vo: true }).may('vo', 'p')).toBe(false)
+  expect(can({ role: 'r' }, { vo: true, seeVo: true }).may('vo', 'p')).toBe(true)
+  expect(can({ role: 'r' }, { vo: true, seeVo: true }).may('vo', 'q')).toBe(false)
+  expect(can({ role: 'r' }, { seeInvoices: true, invoices: true }).may('seeVo', 'p')).toBe(false) // a right of its own
 })

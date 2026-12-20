@@ -16,7 +16,8 @@ const stamp = () => ({ updatedBy: me, updatedAt: serverTimestamp() })
 const words = () => ({ by: me, name: 'Manager', text: 'ok', at: serverTimestamp() })
 const blank = { unitId: 'u1', tradeId: 't1', step: '', order: 1, contractorIds: [], done: false, start: null, deadline: null, postponed: 0, note: '' }
 const change = (db, p, fields) => updateDoc(doc(db, `projects/${p}/works/w1`), { ...fields, ...stamp() })
-const invoice = { code: 'B-2', name: 'Paint', status: 'finished' }
+const invoice = { code: 'B-2', name: 'Paint', head: false, prep: false, sub: false, appr: false, addedOn: '2026-12-20' }
+const vo = { text: 'Move the door', site: false, sd: false, qs: false, approved: false, addedOn: '2026-12-20' }
 const project = { name: 'New', description: '', createdBy: me, people: [me] }
 
 // one real thing that each rule allows; `also`: the rule it needs
@@ -46,8 +47,14 @@ const ROWS = [
   ['irApprove', 'mark the IR approved', (db, p) => change(db, p, { irSubmitted: true, irApproved: true })],
   ['seeInvoices', 'list invoices', (db, p) => getDocs(collection(db, `projects/${p}/invoices`))],
   ['invoices', 'add an invoice', (db, p) => setDoc(doc(db, `projects/${p}/invoices/i2`), { ...invoice, ...stamp() })],
-  ['invoices', 'change an invoice', (db, p) => updateDoc(doc(db, `projects/${p}/invoices/i1`), { status: 'approved', ...stamp() })],
+  ['invoices', 'change an invoice', (db, p) => updateDoc(doc(db, `projects/${p}/invoices/i1`), { name: 'Grey cement', ...stamp() })],
+  ['invoices', 'tick a stage of an old invoice', (db, p) => updateDoc(doc(db, `projects/${p}/invoices/i1`), { head: true, prep: true, sub: false, appr: false, ...stamp() })],
   ['invoices', 'remove an invoice', (db, p) => deleteDoc(doc(db, `projects/${p}/invoices/i1`))],
+  ['seeVo', 'list VO', (db, p) => getDocs(collection(db, `projects/${p}/vo`))],
+  ['vo', 'add a VO', (db, p) => setDoc(doc(db, `projects/${p}/vo/v2`), { ...vo, ...stamp() })],
+  ['vo', 'tick a VO', (db, p) => updateDoc(doc(db, `projects/${p}/vo/v1`), { qs: true, ...stamp() })],
+  ['vo', 'change the text of a VO', (db, p) => updateDoc(doc(db, `projects/${p}/vo/v1`), { text: 'تعديل', ...stamp() })],
+  ['vo', 'remove a VO', (db, p) => deleteDoc(doc(db, `projects/${p}/vo/v1`))],
   ['addProjects', 'create a project', (db) => setDoc(doc(db, 'projects/p3'), project)],
   ['deleteProjects', 'delete someone’s comment', (db, p) => deleteDoc(doc(db, `projects/${p}/comments/m1`))],
   ['deleteProjects', 'delete the plan', (db, p) => deleteDoc(doc(db, `projects/${p}/images/plan`))],
@@ -60,7 +67,7 @@ test('every rule is tried', () => expect(new Set(ROWS.map((r) => r.key))).toEqua
 
 describe.each(ROWS)('$key: $what', (row) => {
   // deleting a work is also part of deleting a project
-  const others = ['delete a work', 'remove an invoice'].includes(row.what) ? { ...all, deleteProjects: false } : all
+  const others = ['delete a work', 'remove an invoice', 'remove a VO'].includes(row.what) ? { ...all, deleteProjects: false } : all
   test('on', async () => {
     await setRole(env, 'manager', only(row))
     await assertSucceeds(row.act(as('manager'), 'p1'))
@@ -80,11 +87,11 @@ describe.each(ROWS)('$key: $what', (row) => {
   })
 })
 test.each(RULES.flatMap((r) => (r.needs ?? []).map((n) => [r.key, n])))('%s does nothing without %s', async (key, needs) => {
-  await setRole(env, 'manager', { ...all, works: false, steps: false, ...(key === 'invoices' && { deleteProjects: false }), [needs]: false })
+  await setRole(env, 'manager', { ...all, works: false, steps: false, ...(['invoices', 'vo'].includes(key) && { deleteProjects: false }), [needs]: false })
   for (const row of ROWS.filter((r) => r.key === key)) await assertFails(row.act(as('manager'), 'p1'))
 })
 
-const PARTS = ['images', 'units', 'trades', 'works', 'comments', 'invoices']
+const PARTS = ['images', 'units', 'trades', 'works', 'comments', 'invoices', 'vo']
 test('only assigned projects can be read', async () => {
   await setRole(env, 'manager', { ...all, allProjects: false })
   const db = as('manager')
@@ -96,7 +103,7 @@ test('only assigned projects can be read', async () => {
   for (const part of PARTS) await assertFails(getDocs(collection(db, 'projects/p2', part)))
 })
 test('a role for every project reads them all', async () => {
-  await setRole(env, 'manager', { allProjects: true, seeComments: true, seeInvoices: true })
+  await setRole(env, 'manager', { allProjects: true, seeComments: true, seeInvoices: true, seeVo: true })
   const db = as('manager')
   expect((await assertSucceeds(getDocs(collection(db, 'projects')))).size).toBe(2)
   for (const part of PARTS) await assertSucceeds(getDocs(collection(db, 'projects/p2', part)))
@@ -113,6 +120,20 @@ describe('one rule cannot do another’s job', () => {
     ['invoices', 'write a very long name', (db) => setDoc(doc(db, 'projects/p1/invoices/i2'), { ...invoice, name: 'x'.repeat(201), ...stamp() })],
     ['invoices', 'store anything else', (db) => setDoc(doc(db, 'projects/p1/invoices/i2'), { ...invoice, amount: 5, ...stamp() })],
     ['invoices', 'sign as someone else', (db) => updateDoc(doc(db, 'projects/p1/invoices/i1'), { status: 'approved', updatedBy: people.admin, updatedAt: serverTimestamp() })],
+    ['invoices', 'tick a stage with something else than yes or no', (db) => updateDoc(doc(db, 'projects/p1/invoices/i1'), { sub: 'yes', ...stamp() })],
+    ['invoices', 'add an invoice without the day it was added', (db) => setDoc(doc(db, 'projects/p1/invoices/i2'), { code: 'B-2', name: 'Paint', head: false, ...stamp() })],
+    ['invoices', 'add an invoice on a day that is no date', (db) => setDoc(doc(db, 'projects/p1/invoices/i2'), { ...invoice, addedOn: '20/12/2026', ...stamp() })],
+    ['invoices', 'change the day an invoice was added', (db) => updateDoc(doc(db, 'projects/p1/invoices/i1'), { addedOn: '2026-01-01', ...stamp() })],
+    ['vo', 'add a VO without text', (db) => setDoc(doc(db, 'projects/p1/vo/v2'), { ...vo, text: '', ...stamp() })],
+    ['vo', 'add a VO with a check missing', (db) => { const { qs, ...rest } = vo; return setDoc(doc(db, 'projects/p1/vo/v2'), { ...rest, ...stamp() }) }],
+    ['vo', 'add a VO without the day it was added', (db) => { const { addedOn, ...rest } = vo; return setDoc(doc(db, 'projects/p1/vo/v2'), { ...rest, ...stamp() }) }],
+    ['vo', 'change the day a VO was added', (db) => updateDoc(doc(db, 'projects/p1/vo/v1'), { addedOn: '2026-12-02', ...stamp() })],
+    ['vo', 'tick with something else than yes or no', (db) => updateDoc(doc(db, 'projects/p1/vo/v1'), { approved: 1, ...stamp() })],
+    ['vo', 'store anything else', (db) => setDoc(doc(db, 'projects/p1/vo/v2'), { ...vo, amount: 5, ...stamp() })],
+    ['vo', 'sign as someone else', (db) => updateDoc(doc(db, 'projects/p1/vo/v1'), { qs: true, updatedBy: people.admin, updatedAt: serverTimestamp() })],
+    ['invoices', 'add a VO', (db) => setDoc(doc(db, 'projects/p1/vo/v2'), { ...vo, ...stamp() })],
+    ['vo', 'add an invoice', (db) => setDoc(doc(db, 'projects/p1/invoices/i2'), { ...invoice, ...stamp() })],
+    ['dates', 'set a start date that is no date', (db) => change(db, 'p1', { start: 'Monday' })],
     ['steps', 'add a work', (db) => setDoc(doc(db, 'projects/p1/works/w2'), { ...blank, ...stamp() })],
     ['steps', 'remove a work without steps', (db) => deleteDoc(doc(db, 'projects/p1/works/w1'))],
     ['steps', 'approve an IR', (db) => change(db, 'p1', { irSubmitted: true, irApproved: true })],

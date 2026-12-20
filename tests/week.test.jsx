@@ -9,8 +9,8 @@ const day = (n) => todayIso(new Date(Date.now() + n * 864e5))
 const busy = (more) => {
   const data = makeData(more)
   const [, , , walls, paint] = data.works.p
-  Object.assign(walls, { deadline: day(-2), postponed: 3, contractorIds: ['c2'] })
-  Object.assign(paint, { deadline: day(1) })
+  Object.assign(walls, { start: day(-20), deadline: day(-2), postponed: 3, contractorIds: ['c2'] })
+  Object.assign(paint, { start: day(-20), deadline: day(1) })
   data.works.p.push({ ...paint, id: 'x', tradeId: 'block', deadline: day(-9) })
   return data
 }

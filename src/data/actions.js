@@ -2,7 +2,9 @@ import {
   arrayRemove, arrayUnion, collection, deleteDoc, doc, getDocsFromServer, increment, runTransaction, serverTimestamp, setDoc, writeBatch,
 } from 'firebase/firestore'
 import { RULES } from '../logic/access.js'
-import { STATUSES } from '../logic/invoices.js'
+import { todayIso } from '../logic/dates.js'
+import { STAGES, stagesOf } from '../logic/invoices.js'
+import { VO_CHECKS } from '../logic/vo.js'
 import { whileOnline } from './online.js'
 
 /** Only a later date counts as postponed; clearing the date starts the count again. */
@@ -11,7 +13,7 @@ export const deadlineChange = (work, deadline) => ({
   postponed: deadline ? work.postponed + (work.deadline && deadline > work.deadline ? 1 : 0) : 0,
 })
 
-export const PARTS = ['images', 'units', 'trades', 'works', 'comments', 'invoices']
+export const PARTS = ['images', 'units', 'trades', 'works', 'comments', 'invoices', 'vo']
 export const EMAIL = /^[^\s@/]+@[^\s@/]+\.[^\s@/]+$/ // no slash: the email is the document's name
 const CHUNK = 450 // Firestore allows 500 writes in one batch; one of ours is the history entry
 const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase()
@@ -28,6 +30,14 @@ const checkInvoice = ({ code, name }, others) => {
   if (others.some((i) => same(i.code, fields.code))) throw new Error('This code is already used')
   return fields
 }
+
+const checkVo = (value) => {
+  const text = value.trim()
+  if (!text) throw new Error('Type the VO text first')
+  if (text.length > 1000) throw new Error('Keep the VO text under 1000 characters')
+  return text
+}
+const short = (text) => (text.length > 60 ? text.slice(0, 60) + '…' : text)
 
 /**
  * Every change to the database. Each one is sent together with its history entry.
@@ -143,18 +153,41 @@ export function makeActions({ db, member, data, onCommit }) {
       save(p, `weight of ${trade.name}: ${weight}`, (b) => b.update(inside(p, 'trades', trade.id), { weight }))
     },
 
+    // the day it was added is today's date on this device; nobody types it and nobody changes it
     addInvoice(p, fields, list) {
       const { code, name } = checkInvoice(fields, list)
-      save(p, `added invoice ${code}`, (b) => b.set(inside(p, 'invoices'), { code, name, status: 'finished', ...stamp() }))
+      const blank = Object.fromEntries(STAGES.map(([id]) => [id, false]))
+      save(p, `added invoice ${code}`, (b) => b.set(inside(p, 'invoices'), { code, name, ...blank, addedOn: todayIso(), ...stamp() }))
     },
+    /** change: {code} or {name} */
     saveInvoice(p, invoice, change, list) {
       const { code, name } = checkInvoice({ ...invoice, ...change }, list.filter((i) => i.id !== invoice.id))
-      const fields = { ...change, ...(change.code !== undefined && { code }), ...(change.name !== undefined && { name }) }
-      const status = STATUSES.find(([id]) => id === change.status)?.[1]
-      save(p, status ? `invoice ${code}: ${status}` : `changed invoice ${invoice.code}${code === invoice.code ? '' : ' to ' + code}`, (b) =>
+      const fields = { ...(change.code !== undefined && { code }), ...(change.name !== undefined && { name }) }
+      save(p, `changed invoice ${invoice.code}${code === invoice.code ? '' : ' to ' + code}`, (b) =>
         b.update(inside(p, 'invoices', invoice.id), { ...fields, ...stamp() }))
     },
+    // all four are written: an invoice with only the old status keeps what it showed
+    setInvoiceStage(p, invoice, stage, done) {
+      const label = STAGES.find(([id]) => id === stage)[1]
+      save(p, `invoice ${invoice.code}: ${label} ${done ? 'done' : 'not done'}`, (b) =>
+        b.update(inside(p, 'invoices', invoice.id), { ...stagesOf(invoice), [stage]: done, ...stamp() }))
+    },
     removeInvoice: (p, invoice) => save(p, `removed invoice ${invoice.code}`, (b) => b.delete(inside(p, 'invoices', invoice.id))),
+
+    addVo(p, value) {
+      const text = checkVo(value)
+      const blank = Object.fromEntries(VO_CHECKS.map(([id]) => [id, false]))
+      save(p, `added VO: ${short(text)}`, (b) => b.set(inside(p, 'vo'), { text, ...blank, addedOn: todayIso(), ...stamp() }))
+    },
+    saveVoText(p, vo, value) {
+      const text = checkVo(value)
+      save(p, `changed VO: ${short(text)}`, (b) => b.update(inside(p, 'vo', vo.id), { text, ...stamp() }))
+    },
+    setVoCheck(p, vo, check, done) {
+      const label = VO_CHECKS.find(([id]) => id === check)[1]
+      save(p, `VO ${short(vo.text)}: ${label} ${done ? 'done' : 'not done'}`, (b) => b.update(inside(p, 'vo', vo.id), { [check]: done, ...stamp() }))
+    },
+    removeVo: (p, vo) => save(p, `removed VO: ${short(vo.text)}`, (b) => b.delete(inside(p, 'vo', vo.id))),
 
     /** Where this person's calendar goes. History does not show the address: others may read it. */
     setGmail(kind, { id, name }, text) {

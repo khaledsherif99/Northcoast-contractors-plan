@@ -1,0 +1,82 @@
+import { screen, within } from '@testing-library/react'
+import { beforeEach, expect, test } from 'vitest'
+import { Main } from '../src/App.jsx'
+import Home from '../src/screens/Home.jsx'
+import Vo from '../src/screens/Vo.jsx'
+import { navigate } from '../src/ui/history.js'
+import { makeData, show } from './helpers.jsx'
+
+const list = [
+  { id: 'v1', text: 'Extra wall in 1A', site: true, sd: true, qs: false, approved: false }, // from before the dates
+  { id: 'v2', text: 'تعديل المطبخ', site: true, sd: false, qs: false, approved: false, addedOn: '2026-12-19' },
+]
+const data = (more) => makeData({ useVo: () => list, ...more })
+const row = (name) => within(screen.getByRole('row', { name }))
+beforeEach(() => navigate(null))
+
+test('Home has a VO card for each project, next to Invoices, with the count of each box', async () => {
+  const { user } = show(<Main />, data({ useInvoices: () => [] }))
+  const section = within(screen.getByRole('region', { name: 'VO' }))
+  const card = section.getByRole('button', { name: /Alpha/ })
+  expect(card).toHaveTextContent('2 in all')
+  expect(card).toHaveTextContent('2 Site Working Structure')
+  expect(card).toHaveTextContent('1 S.D')
+  expect(card).toHaveTextContent('0 Q.S')
+  expect(card).toHaveTextContent('0 Approved')
+  await user.click(card)
+  expect(screen.getByRole('heading', { name: 'VO' })).toBeVisible()
+  expect(location.hash).toBe('#/p/vo')
+})
+test('without the right there is no VO, not even by its address', () => {
+  show(<Home />, data({ role: 'manager', rules: { seeInvoices: true } }))
+  expect(screen.queryByRole('region', { name: 'VO' })).toBeNull()
+  navigate('p', 'vo')
+  show(<Main />, data({ role: 'manager', rules: { seeInvoices: true } }))
+  expect(screen.getByRole('button', { name: 'Plan' })).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.queryByText('Extra wall in 1A')).toBeNull()
+})
+test('a table with the text, a box for each check and the day it was added', () => {
+  show(<Vo projectId="p" />, data())
+  const table = within(screen.getByRole('region', { name: 'VO list' }))
+  expect(table.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Text', 'Site Working Structure', 'S.D', 'Q.S', 'Approved', 'Added', 'Edit'])
+  expect(row('VO 1').getByText('Extra wall in 1A')).toBeVisible()
+  expect(row('VO 1').getByText('—')).toBeVisible()
+  // Arabic reads right to left
+  expect(row('VO 2').getByText('تعديل المطبخ')).toHaveAttribute('dir', 'auto')
+  expect(row('VO 2').getByText('2026-12-19')).toBeVisible()
+  expect(['Site Working Structure', 'S.D', 'Q.S', 'Approved'].map((c) => row('VO 1').getByLabelText(`${c} for VO 1`).checked)).toEqual([true, true, false, false])
+})
+test('adds a text with no date to fill in, ticks, edits and removes', async () => {
+  const { user, data: d, toast } = show(<Vo projectId="p" />, data())
+  expect(screen.queryByLabelText(/date/i)).toBeNull()
+  await user.type(screen.getByLabelText('Text'), 'Move the door')
+  await user.click(screen.getByRole('button', { name: '+ Add VO' }))
+  expect(d.actions.addVo).toHaveBeenCalledWith('p', 'Move the door')
+  expect(screen.getByLabelText('Text')).toHaveValue('')
+  d.actions.addVo.mockImplementation(() => { throw new Error('Type the VO text first') })
+  await user.click(screen.getByRole('button', { name: '+ Add VO' }))
+  expect(toast).toHaveBeenCalledWith('Type the VO text first')
+
+  await user.click(row('VO 1').getByLabelText('Q.S for VO 1'))
+  expect(d.actions.setVoCheck).toHaveBeenCalledWith('p', list[0], 'qs', true)
+  await user.click(row('VO 1').getByLabelText('Site Working Structure for VO 1'))
+  expect(d.actions.setVoCheck).toHaveBeenCalledWith('p', list[0], 'site', false)
+
+  await user.click(row('VO 1').getByRole('button', { name: 'Edit VO 1' }))
+  await user.type(screen.getByLabelText('Text of Extra wall in 1A'), ' and 2A')
+  await user.click(row('VO 1').getByRole('button', { name: 'Close VO 1' }))
+  expect(d.actions.saveVoText).toHaveBeenCalledWith('p', list[0], 'Extra wall in 1A and 2A')
+  await user.click(row('VO 1').getByRole('button', { name: 'Edit VO 1' }))
+  await user.click(screen.getByRole('button', { name: 'Remove' }))
+  await user.click(screen.getByRole('button', { name: 'Tap again to remove VO 1' }))
+  expect(d.actions.removeVo).toHaveBeenCalledWith('p', list[0])
+})
+test('who may only see the VO list cannot change it', () => {
+  show(<Vo projectId="p" />, data({ role: 'manager', rules: { seeVo: true } }))
+  expect(screen.queryByRole('button', { name: /Edit|Add/ })).toBeNull()
+  expect(row('VO 2').getByLabelText('Approved for VO 2')).toBeDisabled()
+})
+test('no VO yet', () => {
+  show(<Vo projectId="p" />, makeData())
+  expect(screen.getByText('No VO yet.')).toBeVisible()
+})

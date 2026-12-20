@@ -44,6 +44,13 @@ test.each([
   ['an IR that is neither yes nor no', 'projects/p/works/w', { ...work, irSubmitted: 'yes' }],
   ['an invoice with an unknown status', 'projects/p/invoices/i', { code: 'A', name: 'B', status: 'paid' }],
   ['an invoice without a code', 'projects/p/invoices/i', { name: 'B', status: 'finished' }],
+  ['an invoice stage that is neither done nor not', 'projects/p/invoices/i', { code: 'A', name: 'B', head: 'yes' }],
+  ['an invoice added on a day that is no date', 'projects/p/invoices/i', { code: 'A', name: 'B', addedOn: '18/12/2026' }],
+  ['an invoice added on no day', 'projects/p/invoices/i', { code: 'A', name: 'B', addedOn: null }],
+  ['a VO without text', 'projects/p/vo/v', { site: false, sd: false, qs: false, approved: false }],
+  ['a VO with a check missing', 'projects/p/vo/v', { text: 'T', site: false, sd: false, qs: false }],
+  ['a VO added on a day that is no date', 'projects/p/vo/v', { text: 'T', site: false, sd: false, qs: false, approved: false, addedOn: 'today' }],
+  ['a start date that is no date', 'projects/p/works/w', { ...work, start: 'Monday' }],
   ['a calendar address that is no text', 'gmails/c', { kind: 'contractor', gmail: 5 }],
   ['a calendar address of an unknown kind', 'gmails/c', { kind: 'x', gmail: 'a@b.co' }],
   ['a list inside a list', 'projects/p/works/w', { ...work, extra: [[1]] }],
@@ -73,6 +80,28 @@ test('a file from before roles gets one list of people per project', () => {
 test('accepts IR ticks, invoices and calendar addresses', () => {
   expect(one('projects/p/works/w', { ...work, irSubmitted: true, irApproved: false }).ok).toBe(true)
   expect(one('projects/p/invoices/i', { code: 'A', name: 'B', status: 'submitted' }).ok).toBe(true)
+  expect(one('projects/p/invoices/i', { code: 'A', name: 'B', head: true, prep: false, sub: false, appr: false, addedOn: '2026-12-20' }).ok).toBe(true)
   expect(one('gmails/a@b.co', { kind: 'person', gmail: 'a@b.co' }).ok).toBe(true)
 })
-test('accepts a good work', () => expect(one('projects/p/works/w', work).ok).toBe(true))
+test('accepts a good work, with or without a start date, also from before the field', () => {
+  expect(one('projects/p/works/w', work).ok).toBe(true)
+  expect(one('projects/p/works/w', { ...work, start: '2026-12-01' }).ok).toBe(true)
+  const { start, ...old } = work
+  expect(one('projects/p/works/w', old).ok).toBe(true)
+})
+test('accepts a VO with or without the day it was added, in any language', () => {
+  const vo = { text: 'تعديل', site: true, sd: false, qs: false, approved: true }
+  expect(one('projects/p/vo/v', vo).ok).toBe(true)
+  expect(one('projects/p/vo/v', { ...vo, addedOn: '2026-12-20' }).ok).toBe(true)
+})
+test('the VO list and the checklist come back from a backup unchanged', () => {
+  const docs = [
+    { path: 'projects/p', data: project },
+    { path: 'projects/p/vo/v', data: { text: 'T', site: true, sd: false, qs: true, approved: false, addedOn: '2026-12-20' } },
+    { path: 'projects/p/invoices/i', data: { code: 'A', name: 'B', head: true, prep: true, sub: false, appr: false, addedOn: '2026-12-19' } },
+    { path: 'projects/p/invoices/old', data: { code: 'C', name: 'D', status: 'approved' } },
+  ]
+  const { ok, backup } = checkBackup(JSON.stringify(encodeDocs(docs)))
+  expect(ok).toBe(true)
+  expect(decodeDocs(backup)).toEqual(docs)
+})

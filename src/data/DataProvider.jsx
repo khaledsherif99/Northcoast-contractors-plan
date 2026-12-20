@@ -208,6 +208,7 @@ function Loaded({ member, roles, children }) {
     useChat,
     useLog,
     useInvoices,
+    useVo,
     useGmails,
     useMembers,
     useImage,
@@ -228,6 +229,11 @@ const useLog = () => useLive(useAllowed('history', 'log'), () => query(collectio
 const useInvoices = (projectId) =>
   useLive(useData().can.may('seeInvoices', projectId) && 'invoices/' + projectId, () => collection(db, 'projects', projectId, 'invoices'))
     ?.sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }))
+
+/** Oldest first; those from before the dates first, as they came earlier. undefined while loading, and for anyone who may not see them */
+const useVo = (projectId) =>
+  useLive(useData().can.may('seeVo', projectId) && 'vo/' + projectId, () => collection(db, 'projects', projectId, 'vo'))
+    ?.sort((a, b) => (a.addedOn ?? '').localeCompare(b.addedOn ?? '') || a.text.localeCompare(b.text))
 
 /** {person or contractor id: address}, for admins */
 const useGmails = () => Object.fromEntries((useLive(useData().can.admin && 'gmails', () => collection(db, 'gmails')) ?? []).map((g) => [g.id, g.gmail]))

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useData, useRun } from '../data/contexts.js'
 import { todayIso } from '../logic/dates.js'
 import { buildRows } from '../logic/progress.js'
-import { AddRow, SavedInput } from '../ui/fields.jsx'
+import { AddRow, DateInput, SavedInput } from '../ui/fields.jsx'
 import { Chevron } from '../ui/icons.jsx'
 import Popup from '../ui/Popup.jsx'
 import EditStep, { Remove } from './EditStep.jsx'
@@ -17,6 +17,7 @@ export default function EditWorks({ projectId, unitId, onClose }) {
   const rows = buildRows(works[p], trades[p], unitId, todayIso())
   const mayWorks = can.may('works', p)
   const maySteps = can.may('steps', p)
+  const mayDates = can.may('dates', p)
   return (
     <Popup title={'Edit ' + [mayWorks && 'works', maySteps && 'steps'].filter(Boolean).join(' and ')} subtitle={unit.title} onClose={onClose}>
       <div className="form">
@@ -46,6 +47,13 @@ export default function EditWorks({ projectId, unitId, onClose }) {
                     <div className="fl"><span>Steps, only in {unit.title}</span>
                       {row.hasSteps && row.steps.map((s) => <EditStep key={s.id} projectId={p} work={s} />)}
                       <AddRow label={`New step in ${row.name}`} placeholder="New step, e.g. First fix" onAdd={(name) => run(() => actions.addSteps(p, unit, row, [name]))} />
+                    </div>
+                  )}
+                  {mayDates && (
+                    <div className="fl"><span>Start dates. The day count, late and due soon begin on this day.</span>
+                      {row.steps.map((s) => (
+                        <DateInput key={s.id} label={'Start of ' + (s.step || row.name)} value={s.start} onSave={(d) => actions.setStart(p, s, d)} />
+                      ))}
                     </div>
                   )}
                 </div>

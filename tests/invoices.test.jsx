@@ -10,21 +10,26 @@ import { navigate } from '../src/ui/history.js'
 import { makeData, show, work } from './helpers.jsx'
 
 const list = [
+  // from before the checklist: only the old status, and no date
   { id: 'i1', code: 'A-1', name: 'Cement', status: 'finished' },
   { id: 'i2', code: 'A-2', name: 'Paint', status: 'approved' },
-  { id: 'i3', code: 'A-3', name: 'Tiles', status: 'approved' },
+  // made with the checklist
+  { id: 'i3', code: 'A-3', name: 'Tiles', head: true, prep: true, sub: true, appr: false, addedOn: '2026-12-18' },
 ]
 const data = (more) => makeData({ useInvoices: () => list, ...more })
 const group = (name) => screen.getByRole('region', { name })
+const row = (code) => within(screen.getByRole('row', { name: code }))
 beforeEach(() => navigate(null))
 
-test('Home has Projects and Invoices, with the same projects and the counts', async () => {
+test('Home has Projects and Invoices, with the same projects and the count of each stage', async () => {
   const { user } = show(<Main />, data())
   expect(screen.getByRole('heading', { name: 'Projects' })).toBeVisible()
   const card = within(group('Invoices')).getByRole('button', { name: /Alpha/ })
-  expect(card).toHaveTextContent('1 Finished')
-  expect(card).toHaveTextContent('0 Submitted')
-  expect(card).toHaveTextContent('2 Approved')
+  expect(card).toHaveTextContent('3 in all')
+  expect(card).toHaveTextContent('1 Head office')
+  expect(card).toHaveTextContent('2 On site') // Cement was finished
+  expect(card).toHaveTextContent('1 Submitted')
+  expect(card).toHaveTextContent('1 Approved') // Paint was approved
   await user.click(card)
   expect(screen.getByRole('heading', { name: 'Invoices' })).toBeVisible()
   expect(location.hash).toBe('#/p/invoices')
@@ -38,14 +43,28 @@ test('without the rule Home is as before, and the address shows the plan', () =>
   expect(screen.getByRole('button', { name: 'Plan' })).toHaveAttribute('aria-pressed', 'true')
   expect(screen.queryByText('Cement')).toBeNull()
 })
-test('three groups with their invoices', () => {
+test('a table with a row for each invoice and a column for each stage', () => {
   show(<Invoices projectId="p" />, data())
-  expect(group('Finished')).toHaveTextContent('Cement')
-  expect(group('Submitted')).toHaveTextContent('None')
-  expect(group('Approved')).toHaveTextContent('Tiles')
+  const table = within(group('Invoices'))
+  expect(table.getAllByRole('columnheader').map((h) => h.textContent))
+    .toEqual(['Code', 'Name', 'Invoice Submission Head Office', 'Preparation On Site', 'Submission', 'Approval', 'Added', 'Edit'])
+  expect(table.getAllByRole('row')).toHaveLength(4)
+  // the head office column holds the code and the name too
+  expect(row('A-3').getByLabelText('Invoice Submission Head Office for A-3').closest('td')).toHaveTextContent('A-3Tiles')
+  const ticked = (code) => ['Invoice Submission Head Office', 'Preparation On Site', 'Submission', 'Approval'].map((s) => row(code).getByLabelText(`${s} for ${code}`).checked)
+  expect(ticked('A-1')).toEqual([false, true, false, false]) // finished
+  expect(ticked('A-2')).toEqual([false, false, false, true]) // approved
+  expect(ticked('A-3')).toEqual([true, true, true, false])
 })
-test('adds a code and a name, and keeps them when refused', async () => {
+test('the day each was added is shown, and cannot be changed; older ones show a dash', () => {
+  show(<Invoices projectId="p" />, data())
+  expect(row('A-3').getByText('2026-12-18')).toBeVisible()
+  expect(row('A-1').getByText('—')).toBeVisible()
+  expect(screen.queryByLabelText(/date|added/i)).toBeNull()
+})
+test('adds a code and a name, with no date to fill in, and keeps them when refused', async () => {
   const { user, data: d, toast } = show(<Invoices projectId="p" />, data())
+  expect(screen.queryByLabelText(/date/i)).toBeNull()
   await user.type(screen.getByLabelText('Code'), 'B-1')
   await user.type(screen.getByLabelText('Name'), 'Sand{Enter}')
   expect(d.actions.addInvoice).toHaveBeenCalledWith('p', { code: 'B-1', name: 'Sand' }, list)
@@ -57,28 +76,33 @@ test('adds a code and a name, and keeps them when refused', async () => {
   expect(toast).toHaveBeenCalledWith('This code is already used')
   expect(screen.getByLabelText('Code')).toHaveValue('A-1')
 })
-test('moves to another status, corrects, and removes with two taps', async () => {
+test('ticks and unticks a stage, corrects, and removes with two taps', async () => {
   const { user, data: d } = show(<Invoices projectId="p" />, data())
-  const row = within(screen.getByRole('group', { name: 'A-1' }))
-  expect(row.getByRole('button', { name: 'Finished' })).toHaveAttribute('aria-pressed', 'true')
-  await user.click(row.getByRole('button', { name: 'Finished' }))
-  expect(d.actions.saveInvoice).not.toHaveBeenCalled()
-  await user.click(row.getByRole('button', { name: 'Submitted' }))
-  expect(d.actions.saveInvoice).toHaveBeenCalledWith('p', list[0], { status: 'submitted' }, list)
-  await user.click(row.getByRole('button', { name: 'Edit' }))
-  await user.type(row.getByLabelText('Name of A-1'), ' grey')
-  await user.click(row.getByRole('button', { name: 'Close' }))
+  await user.click(row('A-1').getByLabelText('Submission for A-1'))
+  expect(d.actions.setInvoiceStage).toHaveBeenCalledWith('p', list[0], 'sub', true)
+  await user.click(row('A-3').getByLabelText('Invoice Submission Head Office for A-3'))
+  expect(d.actions.setInvoiceStage).toHaveBeenCalledWith('p', list[2], 'head', false)
+  await user.click(row('A-1').getByRole('button', { name: 'Edit A-1' }))
+  await user.type(screen.getByLabelText('Name of A-1'), ' grey')
+  await user.click(row('A-1').getByRole('button', { name: 'Close A-1' }))
   expect(d.actions.saveInvoice).toHaveBeenCalledWith('p', list[0], { name: 'Cement grey' }, list)
-  await user.click(row.getByRole('button', { name: 'Edit' }))
-  await user.click(row.getByRole('button', { name: 'Remove' }))
+  await user.click(row('A-1').getByRole('button', { name: 'Edit A-1' }))
+  await user.click(screen.getByRole('button', { name: 'Remove' }))
   expect(d.actions.removeInvoice).not.toHaveBeenCalled()
-  await user.click(row.getByRole('button', { name: 'Tap again to remove A-1' }))
+  await user.click(screen.getByRole('button', { name: 'Tap again to remove A-1' }))
   expect(d.actions.removeInvoice).toHaveBeenCalledWith('p', list[0])
 })
-test('who may only see them gets no buttons', () => {
-  show(<Invoices projectId="p" />, data({ role: 'manager', rules: { seeInvoices: true } }))
-  expect(group('Approved')).toHaveTextContent('Paint')
-  expect(screen.queryByRole('button', { name: /Edit|Submitted|Add/ })).toBeNull()
+test('who may only see them gets no buttons, and the boxes cannot be ticked', async () => {
+  const { user, data: d } = show(<Invoices projectId="p" />, data({ role: 'manager', rules: { seeInvoices: true } }))
+  expect(row('A-2').getAllByText('Paint')[0]).toBeVisible()
+  expect(screen.queryByRole('button', { name: /Edit|Add/ })).toBeNull()
+  expect(row('A-2').getByLabelText('Approval for A-2')).toBeDisabled()
+  await user.click(row('A-2').getByLabelText('Approval for A-2'))
+  expect(d.actions.setInvoiceStage).not.toHaveBeenCalled()
+})
+test('no invoices yet', () => {
+  show(<Invoices projectId="p" />, makeData())
+  expect(screen.getByText('No invoices yet.')).toBeVisible()
 })
 
 const electric = (more) => {

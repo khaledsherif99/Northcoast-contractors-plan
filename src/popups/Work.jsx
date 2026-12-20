@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { useData, useRun, useToast } from '../data/contexts.js'
-import { daysLeft, todayIso } from '../logic/dates.js'
+import { daysLeft, started, startsIn, todayIso } from '../logic/dates.js'
 import { hasIr } from '../logic/progress.js'
 import { AddRow, ContractorInput, DateInput, SavedInput } from '../ui/fields.jsx'
 import { Chevron } from '../ui/icons.jsx'
 import Popup from '../ui/Popup.jsx'
-import { DueTag, PostponedTag } from '../ui/Tags.jsx'
+import { DueTag, PostponedTag, StartTag } from '../ui/Tags.jsx'
 import Tick from '../ui/Tick.jsx'
 import Comments from './Comments.jsx'
 import EditStep from './EditStep.jsx'
@@ -63,6 +63,14 @@ function Ir({ projectId, work }) {
   )
 }
 
+/** Days left once the start date has come; before that, when it starts. */
+function Countdown({ work }) {
+  const today = todayIso()
+  if (work.done) return null
+  if (!started(work, today)) return <StartTag days={startsIn(work, today)} />
+  return <DueTag left={work.deadline ? daysLeft(work.deadline, today) : null} always />
+}
+
 function Step({ projectId, work, tradeName }) {
   const { projects, contractors, actions, can } = useData()
   const [open, setOpen] = useState(false)
@@ -76,7 +84,7 @@ function Step({ projectId, work, tradeName }) {
           <span className="sm">
             {can.may('seeContractors') && <span dir="auto">{names || 'Not assigned yet'}</span>}
             {work.note && <span className="tag">{work.note}</span>}
-            <DueTag left={!work.done && work.deadline ? daysLeft(work.deadline, todayIso()) : null} always={Boolean(work.start)} />
+            <Countdown work={work} />
             <PostponedTag times={work.postponed} />
           </span>
         </button>
@@ -101,7 +109,7 @@ export default function Work({ projectId, unit, row, comments, blocked, onClose 
       <div className="form">
         {blocked && left.length > 0 && <p className="ban" role="status">Finish all steps first. Left: {left.join(', ')}</p>}
         <section className="blk">
-          <h3 className="sec">{row.hasSteps ? 'Steps' : may('seeContractors') ? 'Contractor and dates' : 'Dates'} {!row.hasSteps && <><DueTag left={row.daysLeft} always={row.counted} /> <PostponedTag times={row.postponed} /></>}</h3>
+          <h3 className="sec">{row.hasSteps ? 'Steps' : may('seeContractors') ? 'Contractor and dates' : 'Dates'} {!row.hasSteps && <><Countdown work={row.steps[0]} /> <PostponedTag times={row.postponed} /></>}</h3>
           {!row.hasSteps && row.steps[0].note && <p className="sub" dir="auto">{row.steps[0].note}</p>}
           {row.hasSteps ? row.steps.map((s) => <Step key={s.id} projectId={projectId} work={s} tradeName={row.name} />) : <Fields projectId={projectId} work={row.steps[0]} />}
           {row.hasSteps && may('steps') && addStep}

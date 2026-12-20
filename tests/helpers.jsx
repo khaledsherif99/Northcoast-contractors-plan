@@ -47,6 +47,7 @@ export function makeData({ role = 'admin', rules, ...more } = {}) {
     useMembers: () => [],
     useImage: () => null,
     useInvoices: () => [],
+    useVo: () => [],
     useGmails: () => ({}),
     ...more,
   }

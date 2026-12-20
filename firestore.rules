@@ -30,7 +30,10 @@ service cloud.firestore {
         && (r.get('allProjects', false) == true || email() in project.get('people', []));
     }
     // whoever deletes a project sees everything that goes with it
-    function deletes(project) { return rules().get('seeInvoices', false) == true && bothOn('deleteProjects', 'seeComments', project); }
+    function deletes(project) {
+      let r = rules();
+      return r.get('seeInvoices', false) == true && r.get('seeVo', false) == true && bothOn('deleteProjects', 'seeComments', project);
+    }
     function hasOn(rule, project) { return bothOn(rule, rule, project); }
     // a role saved before steps had their own rule takes them from works
     function stepsOn(project) {
@@ -80,12 +83,34 @@ service cloud.firestore {
         && (!c.hasAny(['irSubmitted', 'irApproved'])
           || (w.step == '' && w.get('irSubmitted', false) == false && w.get('irApproved', false) == false));
     }
+    function isDay(x) { return x is string && x.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'); }
+    function flagOrMissing(d, key) { return d.get(key, false) is bool; }
+    // a start date or a deadline: empty, or a day
+    function goodDates() {
+      let w = request.resource.data;
+      return (w.get('start', null) == null || isDay(w.start)) && (w.get('deadline', null) == null || isDay(w.deadline));
+    }
+    // the day an entry was added: set once, by the app, and never changed; older entries have none
+    function goodAddedOn() {
+      let d = request.resource.data;
+      return resource == null ? isDay(d.get('addedOn', null)) : !changed().hasAny(['addedOn']);
+    }
+    // an invoice from before the checklist keeps its old status until a stage is ticked
     function goodInvoice() {
       let i = request.resource.data;
-      return i.keys().hasOnly(['code', 'name', 'status', 'updatedBy', 'updatedAt'])
+      return i.keys().hasOnly(['code', 'name', 'status', 'head', 'prep', 'sub', 'appr', 'addedOn', 'updatedBy', 'updatedAt'])
         && i.code is string && i.code.size() > 0 && i.code.size() <= 60
         && i.name is string && i.name.size() > 0 && i.name.size() <= 200
-        && i.status in ['finished', 'submitted', 'approved'] && i.updatedBy == email() && i.updatedAt == request.time;
+        && i.get('status', 'finished') in ['finished', 'submitted', 'approved']
+        && flagOrMissing(i, 'head') && flagOrMissing(i, 'prep') && flagOrMissing(i, 'sub') && flagOrMissing(i, 'appr')
+        && goodAddedOn() && i.updatedBy == email() && i.updatedAt == request.time;
+    }
+    function goodVo() {
+      let v = request.resource.data;
+      return v.keys().hasOnly(['text', 'site', 'sd', 'qs', 'approved', 'addedOn', 'updatedBy', 'updatedAt'])
+        && v.text is string && v.text.size() > 0 && v.text.size() <= 1000
+        && v.site is bool && v.sd is bool && v.qs is bool && v.approved is bool
+        && goodAddedOn() && v.updatedBy == email() && v.updatedAt == request.time;
     }
     // words are written as yourself, now, and never edited afterwards
     function asMyself() {
@@ -125,7 +150,7 @@ service cloud.firestore {
 
       // everything below goes when the project is deleted
       match /{part}/{id} {
-        allow delete: if part in ['images', 'units', 'trades', 'works', 'comments', 'invoices']
+        allow delete: if part in ['images', 'units', 'trades', 'works', 'comments', 'invoices', 'vo']
           && (admin() || deletes(projectOf(p)));
       }
       match /images/{id} {
@@ -158,7 +183,7 @@ service cloud.firestore {
           || (onlyChanges(['irSubmitted']) && goodIr() && hasOn('irSubmit', projectOf(p)))
           || (onlyChanges(['irSubmitted', 'irApproved', 'done']) && goodIr() && tickFollowsIr() && bothOn('irApprove', 'irSubmit', projectOf(p)))
           || (onlyChanges(['contractorIds']) && bothOn('assign', 'seeContractors', projectOf(p)))
-          || (onlyChanges(['start', 'deadline', 'postponed']) && hasOn('dates', projectOf(p)))
+          || (onlyChanges(['start', 'deadline', 'postponed']) && goodDates() && hasOn('dates', projectOf(p)))
           || (goodStep() && stepsOn(projectOf(p)));
         allow delete: if hasOn('works', projectOf(p)) || (resource.data.step != '' && stepsOn(projectOf(p)));
       }
@@ -166,6 +191,11 @@ service cloud.firestore {
         allow read: if admin() || hasOn('seeInvoices', projectOf(p));
         allow create, update: if admin() || (goodInvoice() && bothOn('invoices', 'seeInvoices', projectOf(p)));
         allow delete: if bothOn('invoices', 'seeInvoices', projectOf(p));
+      }
+      match /vo/{id} {
+        allow read: if admin() || hasOn('seeVo', projectOf(p));
+        allow create, update: if admin() || (goodVo() && bothOn('vo', 'seeVo', projectOf(p)));
+        allow delete: if bothOn('vo', 'seeVo', projectOf(p));
       }
       match /comments/{id} {
         allow read: if admin() || hasOn('seeComments', projectOf(p));

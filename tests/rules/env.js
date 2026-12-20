@@ -56,7 +56,11 @@ export async function seed(env) {
       })
       await put(`projects/${p}/comments/m1`, { unitId: 'u1', tradeId: null, by: people.supervisor, name: 'Super', text: 'hi', at: past })
     }
+    // i1 is from before the checklist: only the old status and no date
     for (const p of ['p1', 'p2']) await put(`projects/${p}/invoices/i1`, { code: 'A-1', name: 'Cement', status: 'finished', updatedBy: people.admin, updatedAt: past })
+    for (const p of ['p1', 'p2']) {
+      await put(`projects/${p}/vo/v1`, { text: 'Extra wall', site: true, sd: false, qs: false, approved: false, addedOn: '2026-12-01', updatedBy: people.admin, updatedAt: past })
+    }
     await put('gmails/c1', { kind: 'contractor', gmail: 'ann@gmail.example' })
     await put('log/l1', { projectId: 'p1', by: people.manager, name: 'Manager', text: 'did', at: past })
     await put('chat/h1', { by: people.manager, name: 'Manager', text: 'hello', at: past })

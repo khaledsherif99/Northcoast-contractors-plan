@@ -1,36 +1,42 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { useData, useRun } from '../data/contexts.js'
-import { STATUSES } from '../logic/invoices.js'
+import { STAGES, stagesOf } from '../logic/invoices.js'
+import { AddedOn, Check, TableBox } from '../ui/CheckTable.jsx'
 import ConfirmButton from '../ui/ConfirmButton.jsx'
 import { SavedInput } from '../ui/fields.jsx'
 
-function Invoice({ projectId, invoice, list, mayEdit }) {
+function Invoice({ projectId, invoice, list, mayEdit, editing, onEdit }) {
   const { actions } = useData()
   const run = useRun()
-  const [editing, setEditing] = useState(false)
-  const { code, name, status } = invoice
+  const { code, name } = invoice
+  const done = stagesOf(invoice)
   const save = (change) => run(() => actions.saveInvoice(projectId, invoice, change, list))
+  const tick = (stage, value) => run(() => actions.setInvoiceStage(projectId, invoice, stage, value))
   return (
-    <div className="inv" role="group" aria-label={code}>
-      <div className="invt">
-        <span className="who"><b dir="auto">{code}</b><span dir="auto">{name}</span></span>
-        {mayEdit && <button className="lk" type="button" aria-expanded={editing} onClick={() => setEditing(!editing)}>{editing ? 'Close' : 'Edit'}</button>}
-      </div>
-      {mayEdit && (
-        <div className="seg" role="group" aria-label={'Status of ' + code}>
-          {STATUSES.map(([id, text]) => (
-            <button type="button" key={id} aria-pressed={id === status} onClick={() => id !== status && save({ status: id })}>{text}</button>
-          ))}
-        </div>
-      )}
+    <Fragment>
+      <tr aria-label={code}>
+        <th scope="row" dir="auto">{code}</th>
+        <td dir="auto">{name}</td>
+        {STAGES.map(([id, text], i) => (
+          <Check key={id} label={`${text} for ${code}`} checked={done[id]} may={mayEdit} onChange={(v) => tick(id, v)}>
+            {i === 0 && <span className="tbct"><b dir="auto">{code}</b><span dir="auto">{name}</span></span>}
+          </Check>
+        ))}
+        <AddedOn day={invoice.addedOn} />
+        {mayEdit && <td><button className="lk" type="button" aria-expanded={editing} aria-label={(editing ? 'Close ' : 'Edit ') + code} onClick={onEdit}>{editing ? 'Close' : 'Edit'}</button></td>}
+      </tr>
       {editing && (
-        <>
-          <label className="fl"><span>Code</span><SavedInput aria-label={'Code of ' + code} maxLength={60} value={code} onSave={(v) => save({ code: v })} /></label>
-          <label className="fl"><span>Name</span><SavedInput aria-label={'Name of ' + code} maxLength={200} value={name} onSave={(v) => save({ name: v })} /></label>
-          <ConfirmButton className="lk" label="Remove" confirmLabel={'Tap again to remove ' + code} onConfirm={() => actions.removeInvoice(projectId, invoice)} />
-        </>
+        <tr className="edr">
+          <td colSpan={STAGES.length + 4}>
+            <div className="invnew">
+              <label className="fl"><span>Code</span><SavedInput aria-label={'Code of ' + code} maxLength={60} value={code} onSave={(v) => save({ code: v })} /></label>
+              <label className="fl"><span>Name</span><SavedInput aria-label={'Name of ' + code} maxLength={200} value={name} onSave={(v) => save({ name: v })} /></label>
+              <ConfirmButton className="lk" label="Remove" confirmLabel={'Tap again to remove ' + code} onConfirm={() => actions.removeInvoice(projectId, invoice)} />
+            </div>
+          </td>
+        </tr>
       )}
-    </div>
+    </Fragment>
   )
 }
 
@@ -57,6 +63,7 @@ export default function Invoices({ projectId }) {
   const { projects, can, useInvoices } = useData()
   const list = useInvoices(projectId)
   const mayEdit = can.may('invoices', projectId)
+  const [editing, setEditing] = useState(null)
   return (
     <main className="invs">
       <div>
@@ -66,18 +73,25 @@ export default function Invoices({ projectId }) {
       {!list ? <p className="empty">Loading invoices…</p> : (
         <>
           {mayEdit && <NewInvoice projectId={projectId} list={list} />}
-          <div className="invg">
-            {STATUSES.map(([id, text]) => {
-              const some = list.filter((i) => i.status === id)
-              return (
-                <section className="panel" aria-label={text} key={id}>
-                  <h2 className={'cap1 ' + id}>{text} <small>{some.length}</small></h2>
-                  {some.map((i) => <Invoice key={i.id} projectId={projectId} invoice={i} list={list} mayEdit={mayEdit} />)}
-                  {!some.length && <p className="empty">None</p>}
-                </section>
-              )
-            })}
-          </div>
+          {!list.length ? <p className="empty">No invoices yet.</p> : (
+            <TableBox label="Invoices">
+              <thead>
+                <tr>
+                  <th scope="col">Code</th>
+                  <th scope="col">Name</th>
+                  {STAGES.map(([id, text]) => <th scope="col" key={id}>{text}</th>)}
+                  <th scope="col">Added</th>
+                  {mayEdit && <th scope="col"><span className="visually-hidden">Edit</span></th>}
+                </tr>
+              </thead>
+              <tbody>
+                {list.map((i) => (
+                  <Invoice key={i.id} projectId={projectId} invoice={i} list={list} mayEdit={mayEdit}
+                    editing={editing === i.id} onEdit={() => setEditing(editing === i.id ? null : i.id)} />
+                ))}
+              </tbody>
+            </TableBox>
+          )}
         </>
       )}
     </main>

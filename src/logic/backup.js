@@ -1,7 +1,6 @@
 import { Timestamp } from 'firebase/firestore'
 import { peopleOf } from './access.js'
 
-
 const VERSION = 1
 const MAX_BYTES = 1_040_000 // Firestore refuses a document over 1 MiB
 const PATH = /^(?:projects\/([^/]+)\/(images|units|trades|works|comments|invoices|vo)|(roles|members|contractors|gmails|projects|log|chat))\/([^/]+)$/
@@ -15,7 +14,8 @@ const texts = (x) => Array.isArray(x) && x.every(text)
 const optional = (check) => (x) => x === undefined || check(x)
 const positive = (x) => number(x) && x > 0
 const orNull = (check) => (x) => x === null || check(x)
-const day = orNull((x) => text(x) && /^\d{4}-\d\d-\d\d$/.test(x) && !Number.isNaN(Date.parse(x)))
+const isoDay = (x) => text(x) && /^\d{4}-\d\d-\d\d$/.test(x) && !Number.isNaN(Date.parse(x))
+const day = orNull(isoDay)
 const words = { by: text, name: text, text, at: time }
 
 // what the screens rely on; a document without these could stop the app for everyone
@@ -29,18 +29,15 @@ const FIELDS = {
   units: { label: text, title: text, building: text, mock: flag, pm: texts, sup: texts, rect: (r) => isObject(r) && [r.x, r.y, r.w, r.h].every(number) },
   trades: { name: text, order: number, weight: (x) => number(x) && x >= 0 },
   works: {
-    unitId: text, tradeId: text, step: text, order: number, contractorIds: texts, done: flag, start: day, deadline: day,
+    unitId: text, tradeId: text, step: text, order: number, contractorIds: texts, done: flag, start: optional(day), deadline: day,
     postponed: (x) => number(x) && x >= 0, note: text, irSubmitted: optional(flag), irApproved: optional(flag),
   },
-    invoices: {
+  // an invoice from before the checklist has only a status; addedOn is missing on those added before the dates
+  invoices: {
     code: text, name: text, status: optional((x) => ['finished', 'submitted', 'approved'].includes(x)),
-    prep: optional(flag), sub: optional(flag), appr: optional(flag), addedOn: optional(day),
-    prepOn: optional(day), subOn: optional(day), apprOn: optional(day),
+    head: optional(flag), prep: optional(flag), sub: optional(flag), appr: optional(flag), addedOn: optional(isoDay),
   },
-  vo: {
-    text, site: flag, sd: flag, qs: flag, approved: flag, addedOn: optional(day),
-    siteOn: optional(day), sdOn: optional(day), qsOn: optional(day), approvedOn: optional(day),
-  },
+  vo: { text, site: flag, sd: flag, qs: flag, approved: flag, addedOn: optional(isoDay) },
   comments: { ...words, unitId: text, tradeId: orNull(text) },
   log: { ...words, projectId: orNull(text) },
   chat: words,

@@ -6,6 +6,7 @@ import DeleteProject from '../src/popups/DeleteProject.jsx'
 import Menu from '../src/popups/Menu.jsx'
 import Unit from '../src/popups/Unit.jsx'
 import Invoices from '../src/screens/Invoices.jsx'
+import Vo from '../src/screens/Vo.jsx'
 import Home from '../src/screens/Home.jsx'
 import { navigate } from '../src/ui/history.js'
 import { makeData, show, work } from './helpers.jsx'
@@ -17,8 +18,8 @@ const NONE = Object.fromEntries(RULES.map((r) => [r.key, false]))
 function person(rules, more) {
   const data = makeData({ role: 'manager', rules, useComments: () => (rules.seeComments === false ? undefined : [note]), ...more })
   if (rules.seeContractors === false) data.contractors = []
-  data.works.p[0].deadline = '2020-01-01'
-  data.works.p[4].deadline = '2020-01-01'
+  Object.assign(data.works.p[0], { start: '2019-12-01', deadline: '2020-01-01' })
+  Object.assign(data.works.p[4], { start: '2019-12-01', deadline: '2020-01-01' })
   data.works.p[4].contractorIds = ['c1']
   data.works.p.push(work('1A', 'paint'))
   data.trades.p[1].name = 'Electric'
@@ -30,6 +31,7 @@ const openWork = (name) => (user) => user.click(screen.getByRole('button', { nam
 const tap = (name) => (user) => user.click(screen.getByRole('button', { name }))
 const button = (name) => () => screen.queryByRole('button', { name })
 const label = (name) => () => screen.queryByLabelText(name)
+const enabled = (name) => () => (screen.getByRole('checkbox', { name }).disabled ? null : true) // seen either way, ticked only with the right
 const text = (words) => () => screen.queryAllByText(words)[0] ?? null
 beforeEach(() => navigate('p'))
 
@@ -52,6 +54,10 @@ describe.each([
   ['irApprove', 'IR approved', unit, label('IR approved'), openWork('Electric')],
   ['seeInvoices', 'section on Home', <Home />, () => screen.queryByRole('heading', { name: 'Invoices' })],
   ['invoices', 'form', <Invoices projectId="p" />, label('Code')],
+  ['invoices', 'boxes', <Invoices projectId="p" />, enabled('Submission for A-1'), null, { useInvoices: () => [{ id: 'i', code: 'A-1', name: 'C', status: 'finished' }] }],
+  ['seeVo', 'section on Home', <Home />, () => screen.queryByRole('heading', { name: 'VO' })],
+  ['vo', 'form', <Vo projectId="p" />, () => screen.queryByRole('button', { name: '+ Add VO' })],
+  ['vo', 'boxes', <Vo projectId="p" />, enabled('Q.S for VO 1'), null, { useVo: () => [{ id: 'v', text: 'T', site: false, sd: false, qs: false, approved: false }] }],
   ['works', 'Edit works', unit, button(/^Edit works/)],
   ['works', 'add a work', unit, label('New work'), tap(/^Edit works|^Edit steps/)],
   ['steps', 'in Edit works', unit, label('New step in Electric'), async (user) => { await tap(/^Edit works|^Edit steps/)(user); await tap(/^Electric ?3 steps$/)(user) }],
@@ -71,9 +77,9 @@ describe.each([
   ['addProjects', 'on Home', <Home />, button('+ Add project')],
   ['addProjects', 'in App', menu('app'), button('+ Add project')],
   ['deleteProjects', 'in the menu', menu('project'), button('Delete project')],
-])('%s: %s', (key, _, ui, find, go) => {
+])('%s: %s', (key, _, ui, find, go, more) => {
   test.each([[true], [false]])('%s', async (value) => {
-    const { user } = show(ui, person({ ...ALL, [key]: value }))
+    const { user } = show(ui, person({ ...ALL, [key]: value }, more))
     if (go) await go(user)
     expect(!!find()).toBe(value)
   })

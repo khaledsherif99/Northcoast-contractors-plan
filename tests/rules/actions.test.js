@@ -2,6 +2,7 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { collection, doc, getDoc, getDocs, query, where, writeBatch } from 'firebase/firestore'
 import { makeActions } from '../../src/data/actions.js'
+import { todayIso } from '../../src/logic/dates.js'
 import { dbFor, people, seed, setRole, startEnv } from './env.js'
 
 let env
@@ -144,7 +145,7 @@ test('deleting a project removes everything in it', async () => {
   })
   const s = await open('admin', 'Admin')
   await s.actions.deleteProject(s.state.projects.find((p) => p.id === 'p1'))
-  for (const part of ['images', 'units', 'trades', 'works', 'comments', 'invoices']) expect(await list(s.db, 'projects/p1/' + part)).toEqual([])
+  for (const part of ['images', 'units', 'trades', 'works', 'comments', 'invoices', 'vo']) expect(await list(s.db, 'projects/p1/' + part)).toEqual([])
   expect((await getDoc(doc(s.db, 'projects/p1'))).exists()).toBe(false)
   expect((await list(s.db, 'log')).map((l) => l.text)).toContain('deleted project One')
 })
@@ -197,34 +198,59 @@ test('dates of 400 works are cleared in one write', async () => {
   expect(s.state.works.p1.filter((w) => w.deadline)).toEqual([])
 })
 test('someone allowed to delete projects removes everything, other people’s comments too', async () => {
-  await setRole(env, 'manager', { deleteProjects: true, seeComments: true, seeInvoices: true, seeContractors: true })
+  await setRole(env, 'manager', { deleteProjects: true, seeComments: true, seeInvoices: true, seeVo: true, seeContractors: true })
   const s = await open()
   await s.actions.deleteProject(s.state.projects[0])
   await env.withSecurityRulesDisabled(async (ctx) => {
-    for (const part of ['images', 'units', 'trades', 'works', 'comments', 'invoices']) expect(await list(ctx.firestore(), 'projects/p1/' + part)).toEqual([])
+    for (const part of ['images', 'units', 'trades', 'works', 'comments', 'invoices', 'vo']) expect(await list(ctx.firestore(), 'projects/p1/' + part)).toEqual([])
     expect((await getDoc(doc(ctx.firestore(), 'projects/p1'))).exists()).toBe(false)
   })
 })
-test('invoices are added, corrected, moved and removed', async () => {
+test('invoices are added with today’s date, corrected, ticked and removed', async () => {
   await setRole(env, 'manager', { seeInvoices: true, invoices: true, seeContractors: true })
   const s = await open()
   const db = dbFor(env, people.manager)
-  const all = async () => (await list(db, 'projects/p1/invoices')).map(({ code, name, status }) => [code, name, status]).sort()
+  const all = async () => (await list(db, 'projects/p1/invoices')).map(({ code, name, head, prep, sub, appr, addedOn }) => [code, name, head, prep, sub, appr, addedOn]).sort()
   const now = await list(db, 'projects/p1/invoices')
   expect(() => s.actions.addInvoice('p1', { code: ' a-1 ', name: 'Other' }, now)).toThrow('This code is already used')
   for (const empty of [{ code: ' ', name: 'x' }, { code: 'x', name: '' }]) expect(() => s.actions.addInvoice('p1', empty, now)).toThrow('Enter a code and a name')
   s.actions.addInvoice('p1', { code: ' B-2 ', name: ' Paint ' }, now)
   await s.settle()
-  expect(await all()).toEqual([['A-1', 'Cement', 'finished'], ['B-2', 'Paint', 'finished']])
+  const today = todayIso()
+  // A-1 is from before the checklist and the dates: it keeps its status until a stage is ticked
+  expect(await all()).toEqual([['A-1', 'Cement', undefined, undefined, undefined, undefined, undefined], ['B-2', 'Paint', false, false, false, false, today]])
   const [a, b] = (await list(db, 'projects/p1/invoices')).sort((x, y) => (x.code < y.code ? -1 : 1))
   expect(() => s.actions.saveInvoice('p1', b, { code: 'A-1' }, [a, b])).toThrow('This code is already used')
-  s.actions.saveInvoice('p1', b, { status: 'submitted' }, [a, b])
+  s.actions.setInvoiceStage('p1', b, 'head', true)
+  s.actions.setInvoiceStage('p1', a, 'sub', true) // finished stays as Preparation On Site done
   s.actions.saveInvoice('p1', a, { code: 'a-1' }, [a, b])
   await s.settle()
-  expect(await all()).toEqual([['B-2', 'Paint', 'submitted'], ['a-1', 'Cement', 'finished']])
+  expect(await all()).toEqual([['B-2', 'Paint', true, false, false, false, today], ['a-1', 'Cement', false, true, true, false, undefined]])
+  const old = (await list(db, 'projects/p1/invoices')).find((i) => i.code === 'a-1')
+  expect(old.status).toBe('finished') // nothing is lost
   s.actions.removeInvoice('p1', a)
   await s.settle()
-  expect(await all()).toEqual([['B-2', 'Paint', 'submitted']])
+  expect((await all()).map(([code]) => code)).toEqual(['B-2'])
+  const log = (await list(dbFor(env, people.admin), 'log')).map((l) => l.text)
+  expect(log).toContain('invoice B-2: Invoice Submission Head Office done')
+})
+test('a VO is added with today’s date, ticked, corrected and removed', async () => {
+  await setRole(env, 'manager', { seeVo: true, vo: true, seeContractors: true })
+  const s = await open()
+  const db = dbFor(env, people.manager)
+  const mine = async () => (await list(db, 'projects/p1/vo')).filter((v) => v.id !== 'v1')
+  expect(() => s.actions.addVo('p1', '   ')).toThrow('Type the VO text first')
+  s.actions.addVo('p1', ' تعديل المطبخ ')
+  await s.settle()
+  const [v] = await mine()
+  expect(v).toMatchObject({ text: 'تعديل المطبخ', site: false, sd: false, qs: false, approved: false, addedOn: todayIso(), updatedBy: people.manager })
+  s.actions.setVoCheck('p1', v, 'sd', true)
+  s.actions.saveVoText('p1', v, 'Kitchen change')
+  await s.settle()
+  expect((await mine())[0]).toMatchObject({ text: 'Kitchen change', sd: true, addedOn: todayIso() })
+  s.actions.removeVo('p1', v)
+  await s.settle()
+  expect(await mine()).toEqual([])
 })
 test('a supervisor submits an IR and takes it back', async () => {
   const s = await open('supervisor', 'Super')
