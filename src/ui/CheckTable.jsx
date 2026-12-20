@@ -1,10 +1,10 @@
-/** One box of a checklist table. Who may not change it sees it, greyed. */
-export function Check({ label, checked, may, onChange, children }) {
+/** One box of a checklist table, with the day it was ticked if there is one. Who may not change it sees it, greyed. */
+export function Check({ label, checked, may, onChange, day }) {
   return (
     <td className="tbc">
       <label className="tbck">
-        {children}
         <input type="checkbox" className="form-check-input" aria-label={label} checked={checked} disabled={!may} onChange={(e) => onChange(e.target.checked)} />
+        {checked && day && <span className="tbd">{day}</span>}
       </label>
     </td>
   )

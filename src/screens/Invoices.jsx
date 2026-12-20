@@ -1,6 +1,6 @@
 import { Fragment, useState } from 'react'
 import { useData, useRun } from '../data/contexts.js'
-import { STAGES, stagesOf } from '../logic/invoices.js'
+import { HEAD_OFFICE, STAGES, stagesOf } from '../logic/invoices.js'
 import { AddedOn, Check, TableBox } from '../ui/CheckTable.jsx'
 import ConfirmButton from '../ui/ConfirmButton.jsx'
 import { SavedInput } from '../ui/fields.jsx'
@@ -15,19 +15,16 @@ function Invoice({ projectId, invoice, list, mayEdit, editing, onEdit }) {
   return (
     <Fragment>
       <tr aria-label={code}>
-        <th scope="row" dir="auto">{code}</th>
-        <td dir="auto">{name}</td>
-        {STAGES.map(([id, text], i) => (
-          <Check key={id} label={`${text} for ${code}`} checked={done[id]} may={mayEdit} onChange={(v) => tick(id, v)}>
-            {i === 0 && <span className="tbct"><b dir="auto">{code}</b><span dir="auto">{name}</span></span>}
-          </Check>
+        <th scope="row"><span className="tbct"><b dir="auto">{code}</b><span dir="auto">{name}</span></span></th>
+        {STAGES.map(([id, text]) => (
+          <Check key={id} label={`${text} for ${code}`} checked={done[id]} day={invoice[id + 'On']} may={mayEdit} onChange={(v) => tick(id, v)} />
         ))}
         <AddedOn day={invoice.addedOn} />
         {mayEdit && <td><button className="lk" type="button" aria-expanded={editing} aria-label={(editing ? 'Close ' : 'Edit ') + code} onClick={onEdit}>{editing ? 'Close' : 'Edit'}</button></td>}
       </tr>
       {editing && (
         <tr className="edr">
-          <td colSpan={STAGES.length + 4}>
+          <td colSpan={STAGES.length + 3}>
             <div className="invnew">
               <label className="fl"><span>Code</span><SavedInput aria-label={'Code of ' + code} maxLength={60} value={code} onSave={(v) => save({ code: v })} /></label>
               <label className="fl"><span>Name</span><SavedInput aria-label={'Name of ' + code} maxLength={200} value={name} onSave={(v) => save({ name: v })} /></label>
@@ -77,9 +74,8 @@ export default function Invoices({ projectId }) {
             <TableBox label="Invoices">
               <thead>
                 <tr>
-                  <th scope="col">Code</th>
-                  <th scope="col">Name</th>
-                  {STAGES.map(([id, text]) => <th scope="col" key={id}>{text}</th>)}
+                  <th scope="col">{HEAD_OFFICE}</th>
+                  {STAGES.map(([id, text]) => <th scope="col" className="tbc" key={id}>{text}</th>)}
                   <th scope="col">Added</th>
                   {mayEdit && <th scope="col"><span className="visually-hidden">Edit</span></th>}
                 </tr>

@@ -1,5 +1,5 @@
 import {
-  arrayRemove, arrayUnion, collection, deleteDoc, doc, getDocsFromServer, increment, runTransaction, serverTimestamp, setDoc, writeBatch,
+  arrayRemove, arrayUnion, collection, deleteDoc, deleteField, doc, getDocsFromServer, increment, runTransaction, serverTimestamp, setDoc, writeBatch,
 } from 'firebase/firestore'
 import { RULES } from '../logic/access.js'
 import { todayIso } from '../logic/dates.js'
@@ -166,11 +166,11 @@ export function makeActions({ db, member, data, onCommit }) {
       save(p, `changed invoice ${invoice.code}${code === invoice.code ? '' : ' to ' + code}`, (b) =>
         b.update(inside(p, 'invoices', invoice.id), { ...fields, ...stamp() }))
     },
-    // all four are written: an invoice with only the old status keeps what it showed
+    // all stages are written: an invoice with only the old status keeps what it showed
     setInvoiceStage(p, invoice, stage, done) {
       const label = STAGES.find(([id]) => id === stage)[1]
       save(p, `invoice ${invoice.code}: ${label} ${done ? 'done' : 'not done'}`, (b) =>
-        b.update(inside(p, 'invoices', invoice.id), { ...stagesOf(invoice), [stage]: done, ...stamp() }))
+        b.update(inside(p, 'invoices', invoice.id), { ...stagesOf(invoice), [stage]: done, [stage + 'On']: done ? todayIso() : deleteField(), ...stamp() }))
     },
     removeInvoice: (p, invoice) => save(p, `removed invoice ${invoice.code}`, (b) => b.delete(inside(p, 'invoices', invoice.id))),
 

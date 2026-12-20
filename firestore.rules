@@ -91,6 +91,7 @@ service cloud.firestore {
       return (w.get('start', null) == null || isDay(w.start)) && (w.get('deadline', null) == null || isDay(w.deadline));
     }
     // the day an entry was added: set once, by the app, and never changed; older entries have none
+    function dayOrMissing(d, field) { return !(field in d) || isDay(d[field]); }
     function goodAddedOn() {
       let d = request.resource.data;
       return resource == null ? isDay(d.get('addedOn', null)) : !changed().hasAny(['addedOn']);
@@ -98,11 +99,12 @@ service cloud.firestore {
     // an invoice from before the checklist keeps its old status until a stage is ticked
     function goodInvoice() {
       let i = request.resource.data;
-      return i.keys().hasOnly(['code', 'name', 'status', 'head', 'prep', 'sub', 'appr', 'addedOn', 'updatedBy', 'updatedAt'])
+      return i.keys().hasOnly(['code', 'name', 'status', 'head', 'prep', 'sub', 'appr', 'prepOn', 'subOn', 'apprOn', 'addedOn', 'updatedBy', 'updatedAt'])
         && i.code is string && i.code.size() > 0 && i.code.size() <= 60
         && i.name is string && i.name.size() > 0 && i.name.size() <= 200
         && i.get('status', 'finished') in ['finished', 'submitted', 'approved']
         && flagOrMissing(i, 'head') && flagOrMissing(i, 'prep') && flagOrMissing(i, 'sub') && flagOrMissing(i, 'appr')
+        && dayOrMissing(i, 'prepOn') && dayOrMissing(i, 'subOn') && dayOrMissing(i, 'apprOn')
         && goodAddedOn() && i.updatedBy == email() && i.updatedAt == request.time;
     }
     function goodVo() {

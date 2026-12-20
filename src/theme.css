@@ -274,9 +274,9 @@ fieldset.blk.tl{padding:14px 16px}details.blk{display:block}
 .tbl thead th{font-size:12px;font-weight:600;color:var(--mu);background:var(--sf2);white-space:normal;line-height:1.25}
 .tbl tbody th{font-weight:600;overflow-wrap:anywhere}
 .tbl>*>tr>:first-child{position:sticky;inset-inline-start:0;background:var(--sf);z-index:1}.tbl thead tr>:first-child{background:var(--sf2)}
-.tbc{text-align:center}.tbck{display:flex;align-items:center;justify-content:center;gap:10px;min-height:44px;margin:0;cursor:pointer}
+.tbl .tbc{text-align:center}.tbck{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:44px;margin:0;cursor:pointer}
 .tbc .form-check-input{width:22px;height:22px;margin:0;flex:none;cursor:pointer}.tbc .form-check-input:disabled{cursor:default;opacity:.7}
-.tbct{display:grid;font-size:13px;flex:1;min-width:0;overflow-wrap:anywhere;text-align:start}.tbct b{font-weight:600}
+.tbct{display:grid;font-size:13px;font-weight:400}.tbct b{font-size:14px;font-weight:600}
 .tbd{font-family:var(--fm);font-size:12px;color:var(--mu);white-space:nowrap}
 .invs>*{min-width:0}
 .edr td{background:var(--sf2)}.edr .invnew,.edr .vonew{position:sticky;inset-inline-start:12px;max-width:min(640px,calc(100vw - 64px))}

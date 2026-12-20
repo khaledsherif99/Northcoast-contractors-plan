@@ -82,7 +82,7 @@ export default function Vo({ projectId }) {
               <thead>
                 <tr>
                   <th scope="col">Text</th>
-                  {VO_CHECKS.map(([id, text]) => <th scope="col" key={id}>{text}</th>)}
+                  {VO_CHECKS.map(([id, text]) => <th scope="col" className="tbc" key={id}>{text}</th>)}
                   <th scope="col">Added</th>
                   {mayEdit && <th scope="col"><span className="visually-hidden">Edit</span></th>}
                 </tr>

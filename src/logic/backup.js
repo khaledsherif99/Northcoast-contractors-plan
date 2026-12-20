@@ -35,7 +35,8 @@ const FIELDS = {
   // an invoice from before the checklist has only a status; addedOn is missing on those added before the dates
   invoices: {
     code: text, name: text, status: optional((x) => ['finished', 'submitted', 'approved'].includes(x)),
-    head: optional(flag), prep: optional(flag), sub: optional(flag), appr: optional(flag), addedOn: optional(isoDay),
+    head: optional(flag), prep: optional(flag), sub: optional(flag), appr: optional(flag),
+    prepOn: optional(isoDay), subOn: optional(isoDay), apprOn: optional(isoDay), addedOn: optional(isoDay),
   },
   vo: { text, site: flag, sd: flag, qs: flag, approved: flag, addedOn: optional(isoDay) },
   comments: { ...words, unitId: text, tradeId: orNull(text) },

@@ -121,6 +121,7 @@ describe('one rule cannot do another’s job', () => {
     ['invoices', 'store anything else', (db) => setDoc(doc(db, 'projects/p1/invoices/i2'), { ...invoice, amount: 5, ...stamp() })],
     ['invoices', 'sign as someone else', (db) => updateDoc(doc(db, 'projects/p1/invoices/i1'), { status: 'approved', updatedBy: people.admin, updatedAt: serverTimestamp() })],
     ['invoices', 'tick a stage with something else than yes or no', (db) => updateDoc(doc(db, 'projects/p1/invoices/i1'), { sub: 'yes', ...stamp() })],
+    ['invoices', 'tick a stage on a day that is no date', (db) => updateDoc(doc(db, 'projects/p1/invoices/i1'), { sub: true, subOn: 'today', ...stamp() })],
     ['invoices', 'add an invoice without the day it was added', (db) => setDoc(doc(db, 'projects/p1/invoices/i2'), { code: 'B-2', name: 'Paint', head: false, ...stamp() })],
     ['invoices', 'add an invoice on a day that is no date', (db) => setDoc(doc(db, 'projects/p1/invoices/i2'), { ...invoice, addedOn: '20/12/2026', ...stamp() })],
     ['invoices', 'change the day an invoice was added', (db) => updateDoc(doc(db, 'projects/p1/invoices/i1'), { addedOn: '2026-01-01', ...stamp() })],

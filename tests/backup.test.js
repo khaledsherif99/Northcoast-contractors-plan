@@ -47,6 +47,7 @@ test.each([
   ['an invoice stage that is neither done nor not', 'projects/p/invoices/i', { code: 'A', name: 'B', head: 'yes' }],
   ['an invoice added on a day that is no date', 'projects/p/invoices/i', { code: 'A', name: 'B', addedOn: '18/12/2026' }],
   ['an invoice added on no day', 'projects/p/invoices/i', { code: 'A', name: 'B', addedOn: null }],
+  ['an invoice ticked on a day that is no date', 'projects/p/invoices/i', { code: 'A', name: 'B', sub: true, subOn: 'today' }],
   ['a VO without text', 'projects/p/vo/v', { site: false, sd: false, qs: false, approved: false }],
   ['a VO with a check missing', 'projects/p/vo/v', { text: 'T', site: false, sd: false, qs: false }],
   ['a VO added on a day that is no date', 'projects/p/vo/v', { text: 'T', site: false, sd: false, qs: false, approved: false, addedOn: 'today' }],
@@ -98,7 +99,7 @@ test('the VO list and the checklist come back from a backup unchanged', () => {
   const docs = [
     { path: 'projects/p', data: project },
     { path: 'projects/p/vo/v', data: { text: 'T', site: true, sd: false, qs: true, approved: false, addedOn: '2026-12-20' } },
-    { path: 'projects/p/invoices/i', data: { code: 'A', name: 'B', head: true, prep: true, sub: false, appr: false, addedOn: '2026-12-19' } },
+    { path: 'projects/p/invoices/i', data: { code: 'A', name: 'B', head: true, prep: true, sub: false, appr: false, prepOn: '2026-12-20', addedOn: '2026-12-19' } },
     { path: 'projects/p/invoices/old', data: { code: 'C', name: 'D', status: 'approved' } },
   ]
   const { ok, backup } = checkBackup(JSON.stringify(encodeDocs(docs)))

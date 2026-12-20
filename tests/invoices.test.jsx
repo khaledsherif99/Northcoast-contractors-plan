@@ -14,7 +14,7 @@ const list = [
   { id: 'i1', code: 'A-1', name: 'Cement', status: 'finished' },
   { id: 'i2', code: 'A-2', name: 'Paint', status: 'approved' },
   // made with the checklist
-  { id: 'i3', code: 'A-3', name: 'Tiles', head: true, prep: true, sub: true, appr: false, addedOn: '2026-12-18' },
+  { id: 'i3', code: 'A-3', name: 'Tiles', head: true, prep: true, sub: true, appr: false, subOn: '2026-12-19', apprOn: '2026-12-17', addedOn: '2026-12-18' },
 ]
 const data = (more) => makeData({ useInvoices: () => list, ...more })
 const group = (name) => screen.getByRole('region', { name })
@@ -26,7 +26,6 @@ test('Home has Projects and Invoices, with the same projects and the count of ea
   expect(screen.getByRole('heading', { name: 'Projects' })).toBeVisible()
   const card = within(group('Invoices')).getByRole('button', { name: /Alpha/ })
   expect(card).toHaveTextContent('3 in all')
-  expect(card).toHaveTextContent('1 Head office')
   expect(card).toHaveTextContent('2 On site') // Cement was finished
   expect(card).toHaveTextContent('1 Submitted')
   expect(card).toHaveTextContent('1 Approved') // Paint was approved
@@ -47,14 +46,22 @@ test('a table with a row for each invoice and a column for each stage', () => {
   show(<Invoices projectId="p" />, data())
   const table = within(group('Invoices'))
   expect(table.getAllByRole('columnheader').map((h) => h.textContent))
-    .toEqual(['Code', 'Name', 'Invoice Submission Head Office', 'Preparation On Site', 'Submission', 'Approval', 'Added', 'Edit'])
+    .toEqual(['Invoice Submission Head Office', 'Preparation On Site', 'Submission', 'Approval', 'Added', 'Edit'])
   expect(table.getAllByRole('row')).toHaveLength(4)
-  // the head office column holds the code and the name too
-  expect(row('A-3').getByLabelText('Invoice Submission Head Office for A-3').closest('td')).toHaveTextContent('A-3Tiles')
-  const ticked = (code) => ['Invoice Submission Head Office', 'Preparation On Site', 'Submission', 'Approval'].map((s) => row(code).getByLabelText(`${s} for ${code}`).checked)
-  expect(ticked('A-1')).toEqual([false, true, false, false]) // finished
-  expect(ticked('A-2')).toEqual([false, false, false, true]) // approved
-  expect(ticked('A-3')).toEqual([true, true, true, false])
+  // the head office column holds the code and the name, and no box
+  expect(row('A-3').getByRole('rowheader')).toHaveTextContent('A-3Tiles')
+  expect(row('A-3').getAllByRole('checkbox')).toHaveLength(3)
+  const ticked = (code) => ['Preparation On Site', 'Submission', 'Approval'].map((s) => row(code).getByLabelText(`${s} for ${code}`).checked)
+  expect(ticked('A-1')).toEqual([true, false, false]) // finished
+  expect(ticked('A-2')).toEqual([false, false, true]) // approved
+  expect(ticked('A-3')).toEqual([true, true, false])
+})
+test('the day a stage was ticked is under its box, only while it is ticked', () => {
+  show(<Invoices projectId="p" />, data())
+  const cell = (stage) => row('A-3').getByLabelText(`${stage} for A-3`).closest('td')
+  expect(cell('Submission')).toHaveTextContent('2026-12-19')
+  expect(cell('Preparation On Site')).toHaveTextContent(/^$/) // ticked before the dates
+  expect(cell('Approval')).toHaveTextContent(/^$/)
 })
 test('the day each was added is shown, and cannot be changed; older ones show a dash', () => {
   show(<Invoices projectId="p" />, data())
@@ -80,8 +87,8 @@ test('ticks and unticks a stage, corrects, and removes with two taps', async () 
   const { user, data: d } = show(<Invoices projectId="p" />, data())
   await user.click(row('A-1').getByLabelText('Submission for A-1'))
   expect(d.actions.setInvoiceStage).toHaveBeenCalledWith('p', list[0], 'sub', true)
-  await user.click(row('A-3').getByLabelText('Invoice Submission Head Office for A-3'))
-  expect(d.actions.setInvoiceStage).toHaveBeenCalledWith('p', list[2], 'head', false)
+  await user.click(row('A-3').getByLabelText('Preparation On Site for A-3'))
+  expect(d.actions.setInvoiceStage).toHaveBeenCalledWith('p', list[2], 'prep', false)
   await user.click(row('A-1').getByRole('button', { name: 'Edit A-1' }))
   await user.type(screen.getByLabelText('Name of A-1'), ' grey')
   await user.click(row('A-1').getByRole('button', { name: 'Close A-1' }))
@@ -94,7 +101,7 @@ test('ticks and unticks a stage, corrects, and removes with two taps', async () 
 })
 test('who may only see them gets no buttons, and the boxes cannot be ticked', async () => {
   const { user, data: d } = show(<Invoices projectId="p" />, data({ role: 'manager', rules: { seeInvoices: true } }))
-  expect(row('A-2').getAllByText('Paint')[0]).toBeVisible()
+  expect(row('A-2').getByText('Paint')).toBeVisible()
   expect(screen.queryByRole('button', { name: /Edit|Add/ })).toBeNull()
   expect(row('A-2').getByLabelText('Approval for A-2')).toBeDisabled()
   await user.click(row('A-2').getByLabelText('Approval for A-2'))
