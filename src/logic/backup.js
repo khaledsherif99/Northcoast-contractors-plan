@@ -1,10 +1,10 @@
 import { Timestamp } from 'firebase/firestore'
 import { peopleOf } from './access.js'
-import { STATUSES } from './invoices.js'
+
 
 const VERSION = 1
 const MAX_BYTES = 1_040_000 // Firestore refuses a document over 1 MiB
-const PATH = /^(?:projects\/([^/]+)\/(images|units|trades|works|comments|invoices)|(roles|members|contractors|gmails|projects|log|chat))\/([^/]+)$/
+const PATH = /^(?:projects\/([^/]+)\/(images|units|trades|works|comments|invoices|vo)|(roles|members|contractors|gmails|projects|log|chat))\/([^/]+)$/
 const isObject = (x) => typeof x === 'object' && x !== null && !Array.isArray(x)
 
 const text = (x) => typeof x === 'string'
@@ -32,7 +32,15 @@ const FIELDS = {
     unitId: text, tradeId: text, step: text, order: number, contractorIds: texts, done: flag, start: day, deadline: day,
     postponed: (x) => number(x) && x >= 0, note: text, irSubmitted: optional(flag), irApproved: optional(flag),
   },
-  invoices: { code: text, name: text, status: (x) => STATUSES.some(([id]) => id === x) },
+    invoices: {
+    code: text, name: text, status: optional((x) => ['finished', 'submitted', 'approved'].includes(x)),
+    prep: optional(flag), sub: optional(flag), appr: optional(flag), addedOn: optional(day),
+    prepOn: optional(day), subOn: optional(day), apprOn: optional(day),
+  },
+  vo: {
+    text, site: flag, sd: flag, qs: flag, approved: flag, addedOn: optional(day),
+    siteOn: optional(day), sdOn: optional(day), qsOn: optional(day), approvedOn: optional(day),
+  },
   comments: { ...words, unitId: text, tradeId: orNull(text) },
   log: { ...words, projectId: orNull(text) },
   chat: words,
