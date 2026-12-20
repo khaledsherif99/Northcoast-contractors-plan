@@ -7,6 +7,7 @@ export const RULES = [
   rule('see', 'seeContractors', 'Contractor names'),
   rule('see', 'seeComments', 'Comments and notes', inside),
   rule('see', 'seeInvoices', 'Invoices', inside),
+    rule('see', 'seeVo', 'VO list', inside),
   rule('see', 'chat', 'Team chat, read and write'),
   rule('see', 'history', 'Everyone’s History', { note: 'Shows names of projects and contractors, invoice codes, and parts of comments' }),
   rule('do', 'tick', 'Tick works and steps', inside),
@@ -22,9 +23,9 @@ export const RULES = [
   rule('do', 'details', 'Edit project details, team names and photos', inside),
   rule('do', 'addProjects', 'Add projects'),
   rule('do', 'invoices', 'Add, change and remove invoices', { ...inside, needs: ['seeInvoices'] }),
+    rule('do', 'vo', 'Add, change and remove VO', { ...inside, needs: ['seeVo'] }),
   // whatever goes with the project has to be visible to whoever deletes it
-  rule('do', 'deleteProjects', 'Delete projects', { ...inside, needs: ['seeComments', 'seeInvoices'] }),
-]
+  rule('do', 'deleteProjects', 'Delete projects', { ...inside, needs: ['seeComments', 'seeInvoices', 'seeVo'] },
 const byKey = new Map(RULES.map((r) => [r.key, r]))
 
 const on = (...keys) => Object.fromEntries(keys.map((k) => [k, true]))
@@ -38,7 +39,11 @@ export const STARTING_ROLES = [
 ]
 
 /** A role saved before steps had their own rule: whoever has works has steps. firestore.rules does the same. */
-export const withSteps = (rules) => ({ steps: rules.works, ...rules })
+export const withSteps = export const withVo = (rules) => ({
+  ...(rules.seeInvoices !== undefined && { seeVo: rules.seeInvoices }),
+  ...(rules.invoices !== undefined && { vo: rules.invoices }),
+  ...rules,
+})(rules) => ({ steps: rules.works, ...rules })
 
 /** Switches one rule, with the one it needs or those that need it. */
 export function setRule(rules, key, value) {
