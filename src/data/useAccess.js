@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { collection, doc, getDocFromServer, onSnapshot, query, where } from 'firebase/firestore'
-import { lostAccess, makeCan, RULES, withSteps } from '../logic/access.js'
+import { lostAccess, makeCan, RULES, withSteps, withVo } from '../logic/access.js'
 import { db } from './firebase.js'
 
 export const SEEN = 'np_access' // what this device was allowed to see last time
@@ -14,7 +14,7 @@ export function useRoles() {
       onSnapshot(
         collection(db, 'roles'),
         { includeMetadataChanges: true },
-        (snap) => setGot((old) => ({ roles: snap.docs.map((d) => ({ id: d.id, ...d.data(), rules: withSteps(d.data().rules) })), sure: old.sure || !snap.metadata.fromCache })),
+        (snap) => setGot((old) => ({ roles: snap.docs.map((d) => ({ id: d.id, ...d.data(), rules: withVo(withSteps(d.data().rules)) })), sure: old.sure || !snap.metadata.fromCache })),
         () => setGot((old) => ({ ...old, failed: true })),
       ),
     [],
