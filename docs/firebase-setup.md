@@ -33,7 +33,7 @@ These four values are not secret. Every web app shows them to the browser. The p
 Commit `.env`. The page is built on GitHub, which needs it.
 
 ## 5. Send the permission rules
-In a terminal in this folder, with your project ID in place of `PROJECT_ID`:
+After step 10 this happens by itself at every change to `main`. The first time, or without step 10, in a terminal in this folder, with your project ID in place of `PROJECT_ID`:
 
 ```
 npx firebase login
@@ -79,6 +79,17 @@ Open **App → Roles and access**. Choose a role, switch rules on or off, then *
 Someone forgot their password? Delete their account in **Authentication → Users**, then choose **New password** next to their name in **App → People** (or **People** in the top bar on a computer).
 
 Leave sign-up turned on in Firebase. The People screen needs it, and an account alone gives no access.
+
+## 10. Send the permission rules by themselves
+At every change to `main`, GitHub tests everything, sends `firestore.rules` to Firebase, then publishes the page. It needs a key once:
+
+1. In the [Google Cloud console](https://console.cloud.google.com/iam-admin/serviceaccounts), choose the Firebase project, then **Create service account**. Name it `github-rules`.
+2. Give it two roles: **Firebase Rules Admin** and **Service Usage Consumer**. Nothing more: it can change the rules, not read the data.
+3. Open the new account, **Keys → Add key → Create new key → JSON**. A file downloads.
+4. On GitHub, in the repository: **Settings → Secrets and variables → Actions → New repository secret**. Name: `FIREBASE_SERVICE_ACCOUNT`. Value: the whole content of the file.
+5. Delete the downloaded file.
+
+Without the key, the page is still published, and the run shows a warning that the rules were not sent.
 
 ## Updating from a version without roles
 Choose a quiet moment. Between steps 2 and 4 only admins can work.

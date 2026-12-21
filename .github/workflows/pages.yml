@@ -29,8 +29,35 @@ jobs:
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3
         with: { path: dist }
-  deploy:
+  # the permission rules go to Firebase before the new page goes out, so a new feature never arrives without its rules
+  rules:
     needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Without the key, skip and say so (see docs/firebase-setup.md, step 10)
+        if: env.FIREBASE_SERVICE_ACCOUNT == ''
+        run: echo "::warning::Permission rules were NOT sent. Add the FIREBASE_SERVICE_ACCOUNT secret, or run npx firebase deploy --only firestore:rules by hand."
+      - uses: actions/setup-node@v4
+        if: env.FIREBASE_SERVICE_ACCOUNT != ''
+        with: { node-version: 22, cache: npm }
+      - if: env.FIREBASE_SERVICE_ACCOUNT != ''
+        run: npm ci
+      - name: Send the permission rules
+        if: env.FIREBASE_SERVICE_ACCOUNT != ''
+        run: |
+          key="$RUNNER_TEMP/firebase-key.json"
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$key"
+          project=$(sed -n 's/^VITE_FIREBASE_PROJECT_ID=//p' .env)
+          GOOGLE_APPLICATION_CREDENTIALS="$key" npx firebase deploy --only firestore:rules --project "$project" --non-interactive
+          rm -f "$key"
+  deploy:
+    needs: [build, rules]
+    # also for react-app, where the rules are not sent
+    if: always() && needs.build.result == 'success' && needs.rules.result != 'failure' && needs.rules.result != 'cancelled'
     runs-on: ubuntu-latest
     permissions: { pages: write, id-token: write }
     environment:
