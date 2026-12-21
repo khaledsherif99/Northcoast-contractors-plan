@@ -6,6 +6,7 @@ import { buildRows, percentOf, projectProgress, unitFlags } from '../logic/progr
 import { checkCounts, VO_CHECKS } from '../logic/vo.js'
 import { useOpen } from '../popups/open.js'
 import { navigate } from '../ui/history.js'
+import { InstallButton } from '../ui/install.jsx'
 
 function Card({ project, index }) {
   const { units, works, trades, useImage } = useData()
@@ -130,7 +131,10 @@ export default function Home() {
       <div className="box">
         <div className="hh">
           <div><div className="sub">Welcome</div><h1 dir="auto">{member.name}</h1></div>
-          {can.may('addProjects') && <button className="chip" type="button" onClick={() => open('newProject')}>+ Add project</button>}
+          <div className="hha">
+            <InstallButton />
+            {can.may('addProjects') && <button className="chip" type="button" onClick={() => open('newProject')}>+ Add project</button>}
+          </div>
         </div>
         {(billed.length > 0 || varied.length > 0) && <h2 className="hs">Projects</h2>}
         {projects.length ? <p className="sub">Choose a project</p> : (

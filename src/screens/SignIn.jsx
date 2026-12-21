@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useSession } from '../data/contexts.js'
+import { InstallButton } from '../ui/install.jsx'
 
 const WHY = {
   'auth/network-request-failed': 'No connection. Try again when you are online.',
@@ -87,6 +88,7 @@ export default function SignIn() {
     <main className="ov" id="login">
       <img className="lgo" src={import.meta.env.BASE_URL + 'logo.png'} alt="SCAS Residential" />
       {body}
+      <InstallButton className="ghost" />
     </main>
   )
 }

@@ -282,3 +282,7 @@ fieldset.blk.tl{padding:14px 16px}details.blk{display:block}
 .edr td{background:var(--sf2)}.edr .invnew,.edr .vonew{position:sticky;inset-inline-start:12px;max-width:min(640px,calc(100vw - 64px))}
 .vot{min-width:220px;max-width:360px;font-weight:400!important}.vot span{display:block;white-space:pre-wrap}.von{font:500 11px var(--fm);color:var(--mu)}
 .vonew{display:grid;gap:10px}.vonew textarea{width:100%;font-size:14px;color:var(--fg);resize:vertical}.vonew .send{min-height:44px;justify-self:start}.vonew .lk{justify-self:start;min-height:44px}
+
+/* installing to the Home Screen */
+.hha{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}.inst{font-weight:600;color:var(--ac);border-color:var(--ac)}
+#login .inst{min-height:44px;padding:0 18px;border-radius:999px}
