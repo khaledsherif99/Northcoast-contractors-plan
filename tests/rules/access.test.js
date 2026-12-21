@@ -129,6 +129,8 @@ describe('one rule cannot do another’s job', () => {
     ['vo', 'add a VO with a check missing', (db) => { const { qs, ...rest } = vo; return setDoc(doc(db, 'projects/p1/vo/v2'), { ...rest, ...stamp() }) }],
     ['vo', 'add a VO without the day it was added', (db) => { const { addedOn, ...rest } = vo; return setDoc(doc(db, 'projects/p1/vo/v2'), { ...rest, ...stamp() }) }],
     ['vo', 'change the day a VO was added', (db) => updateDoc(doc(db, 'projects/p1/vo/v1'), { addedOn: '2026-12-02', ...stamp() })],
+    ['vo', 'tick on a day that is no date', (db) => updateDoc(doc(db, 'projects/p1/vo/v1'), { qs: true, qsOn: 'today', ...stamp() })],
+    ['vo', 'store a day for a box that does not exist', (db) => updateDoc(doc(db, 'projects/p1/vo/v1'), { xOn: '2026-12-21', ...stamp() })],
     ['vo', 'tick with something else than yes or no', (db) => updateDoc(doc(db, 'projects/p1/vo/v1'), { approved: 1, ...stamp() })],
     ['vo', 'store anything else', (db) => setDoc(doc(db, 'projects/p1/vo/v2'), { ...vo, amount: 5, ...stamp() })],
     ['vo', 'sign as someone else', (db) => updateDoc(doc(db, 'projects/p1/vo/v1'), { qs: true, updatedBy: people.admin, updatedAt: serverTimestamp() })],

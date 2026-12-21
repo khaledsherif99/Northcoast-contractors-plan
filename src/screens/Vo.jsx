@@ -26,7 +26,7 @@ function Row({ projectId, vo, number, mayEdit, editing, onEdit }) {
       <tr aria-label={name}>
         <th scope="row" className="vot"><span className="von">{number}</span><span dir="auto">{vo.text}</span></th>
         {VO_CHECKS.map(([id, text]) => (
-          <Check key={id} label={`${text} for ${name}`} checked={done[id]} may={mayEdit} onChange={(v) => run(() => actions.setVoCheck(projectId, vo, id, v))} />
+          <Check key={id} label={`${text} for ${name}`} checked={done[id]} day={vo[id + 'On']} may={mayEdit} onChange={(v) => run(() => actions.setVoCheck(projectId, vo, id, v))} />
         ))}
         <AddedOn day={vo.addedOn} />
         {mayEdit && <td><button className="lk" type="button" aria-expanded={editing} aria-label={(editing ? 'Close ' : 'Edit ') + name} onClick={onEdit}>{editing ? 'Close' : 'Edit'}</button></td>}

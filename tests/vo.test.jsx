@@ -8,7 +8,7 @@ import { makeData, show } from './helpers.jsx'
 
 const list = [
   { id: 'v1', text: 'Extra wall in 1A', site: true, sd: true, qs: false, approved: false }, // from before the dates
-  { id: 'v2', text: 'تعديل المطبخ', site: true, sd: false, qs: false, approved: false, addedOn: '2026-12-19' },
+  { id: 'v2', text: 'تعديل المطبخ', site: true, sd: false, qs: false, approved: false, siteOn: '2026-12-20', sdOn: '2026-12-18', addedOn: '2026-12-19' },
 ]
 const data = (more) => makeData({ useVo: () => list, ...more })
 const row = (name) => within(screen.getByRole('row', { name }))
@@ -45,6 +45,14 @@ test('a table with the text, a box for each check and the day it was added', () 
   expect(row('VO 2').getByText('تعديل المطبخ')).toHaveAttribute('dir', 'auto')
   expect(row('VO 2').getByText('2026-12-19')).toBeVisible()
   expect(['Site Working Structure', 'S.D', 'Q.S', 'Approved'].map((c) => row('VO 1').getByLabelText(`${c} for VO 1`).checked)).toEqual([true, true, false, false])
+})
+test('the day a box was ticked is under it, only while it is ticked', () => {
+  show(<Vo projectId="p" />, data())
+  const cell = (check, name) => row(name).getByLabelText(`${check} for ${name}`).closest('td')
+  expect(cell('Site Working Structure', 'VO 2')).toHaveTextContent('2026-12-20')
+  expect(cell('S.D', 'VO 2')).toHaveTextContent(/^$/) // a day left from an earlier tick is not shown
+  expect(cell('Site Working Structure', 'VO 1')).toHaveTextContent(/^$/) // ticked before the dates
+  expect(screen.getAllByRole('columnheader').slice(1, 5).every((h) => h.classList.contains('tbc'))).toBe(true) // titles centred over the boxes
 })
 test('adds a text with no date to fill in, ticks, edits and removes', async () => {
   const { user, data: d, toast } = show(<Vo projectId="p" />, data())

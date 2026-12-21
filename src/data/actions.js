@@ -185,7 +185,7 @@ export function makeActions({ db, member, data, onCommit }) {
     },
     setVoCheck(p, vo, check, done) {
       const label = VO_CHECKS.find(([id]) => id === check)[1]
-      save(p, `VO ${short(vo.text)}: ${label} ${done ? 'done' : 'not done'}`, (b) => b.update(inside(p, 'vo', vo.id), { [check]: done, ...stamp() }))
+      save(p, `VO ${short(vo.text)}: ${label} ${done ? 'done' : 'not done'}`, (b) => b.update(inside(p, 'vo', vo.id), { [check]: done, [check + 'On']: done ? todayIso() : deleteField(), ...stamp() }))
     },
     removeVo: (p, vo) => save(p, `removed VO: ${short(vo.text)}`, (b) => b.delete(inside(p, 'vo', vo.id))),
 

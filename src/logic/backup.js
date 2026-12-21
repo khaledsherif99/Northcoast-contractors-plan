@@ -38,7 +38,10 @@ const FIELDS = {
     head: optional(flag), prep: optional(flag), sub: optional(flag), appr: optional(flag),
     prepOn: optional(isoDay), subOn: optional(isoDay), apprOn: optional(isoDay), addedOn: optional(isoDay),
   },
-  vo: { text, site: flag, sd: flag, qs: flag, approved: flag, addedOn: optional(isoDay) },
+  vo: {
+    text, site: flag, sd: flag, qs: flag, approved: flag,
+    siteOn: optional(isoDay), sdOn: optional(isoDay), qsOn: optional(isoDay), approvedOn: optional(isoDay), addedOn: optional(isoDay),
+  },
   comments: { ...words, unitId: text, tradeId: orNull(text) },
   log: { ...words, projectId: orNull(text) },
   chat: words,

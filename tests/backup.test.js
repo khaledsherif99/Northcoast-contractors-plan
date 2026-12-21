@@ -50,6 +50,7 @@ test.each([
   ['an invoice ticked on a day that is no date', 'projects/p/invoices/i', { code: 'A', name: 'B', sub: true, subOn: 'today' }],
   ['a VO without text', 'projects/p/vo/v', { site: false, sd: false, qs: false, approved: false }],
   ['a VO with a check missing', 'projects/p/vo/v', { text: 'T', site: false, sd: false, qs: false }],
+  ['a VO ticked on a day that is no date', 'projects/p/vo/v', { text: 'T', site: true, sd: false, qs: false, approved: false, siteOn: 'today' }],
   ['a VO added on a day that is no date', 'projects/p/vo/v', { text: 'T', site: false, sd: false, qs: false, approved: false, addedOn: 'today' }],
   ['a start date that is no date', 'projects/p/works/w', { ...work, start: 'Monday' }],
   ['a calendar address that is no text', 'gmails/c', { kind: 'contractor', gmail: 5 }],
@@ -98,7 +99,7 @@ test('accepts a VO with or without the day it was added, in any language', () =>
 test('the VO list and the checklist come back from a backup unchanged', () => {
   const docs = [
     { path: 'projects/p', data: project },
-    { path: 'projects/p/vo/v', data: { text: 'T', site: true, sd: false, qs: true, approved: false, addedOn: '2026-12-20' } },
+    { path: 'projects/p/vo/v', data: { text: 'T', site: true, sd: false, qs: true, approved: false, siteOn: '2026-12-20', qsOn: '2026-12-21', addedOn: '2026-12-20' } },
     { path: 'projects/p/invoices/i', data: { code: 'A', name: 'B', head: true, prep: true, sub: false, appr: false, prepOn: '2026-12-20', addedOn: '2026-12-19' } },
     { path: 'projects/p/invoices/old', data: { code: 'C', name: 'D', status: 'approved' } },
   ]
