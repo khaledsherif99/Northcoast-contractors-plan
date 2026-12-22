@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { buildRows, projectProgress, unitFlags, unitProgress, weightShares, percentOf } from '../src/logic/progress.js'
+import { subsOf, withSubs, buildRows, projectProgress, unitFlags, unitProgress, weightShares, percentOf } from '../src/logic/progress.js'
 
 const today = '2026-12-15'
 let n = 0
@@ -85,4 +85,12 @@ test('a finished work is never waiting to start', () => {
 
 test.each([[0, 0], [0.004, 0], [0.12, 12], [0.9974, 99], [0.99999, 99], [1, 100]])('%s is shown as %s%%: 100 only when everything is done', (share, shown) => {
   expect(percentOf(share)).toBe(shown)
+})
+
+test('a step with sub-steps counts partly, and is done when all are', () => {
+  const subs = { a: { name: 'Wires', order: 1 }, b: { name: 'Pipes', order: 0 }, gone: { order: 2 } }
+  const step = (subDone) => withSubs(work('plas', 'First fix', false, { subs, subDone }))
+  expect(subsOf(step(['a'])).map((s) => [s.name, s.done])).toEqual([['Pipes', false], ['Wires', true]])
+  expect(rows([step(['a']), work('plas', 'Final fix', true)])[0]).toMatchObject({ share: 0.75, done: false })
+  expect(rows([step(['a', 'b'])])[0]).toMatchObject({ share: 1, done: true })
 })

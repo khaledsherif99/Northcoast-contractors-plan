@@ -55,6 +55,7 @@ test.each([
   ['a start date that is no date', 'projects/p/works/w', { ...work, start: 'Monday' }],
   ['a calendar address that is no text', 'gmails/c', { kind: 'contractor', gmail: 5 }],
   ['a calendar address of an unknown kind', 'gmails/c', { kind: 'x', gmail: 'a@b.co' }],
+  ['a sub-step without a proper name', 'projects/p/works/w', { ...work, subs: { a: { name: 5, order: 0 } } }],
   ['a list inside a list', 'projects/p/works/w', { ...work, extra: [[1]] }],
   ['a field name the database keeps for itself', 'projects/p/works/w', { ...work, __x__: 1 }],
   ['a comment without a time', 'projects/p/comments/c', { unitId: 'u', tradeId: null, by: 'a', name: 'A', text: 'hi', at: null }],

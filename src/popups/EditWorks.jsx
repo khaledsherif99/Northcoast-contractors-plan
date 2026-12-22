@@ -5,7 +5,7 @@ import { buildRows } from '../logic/progress.js'
 import { AddRow, DateInput, SavedInput } from '../ui/fields.jsx'
 import { Chevron } from '../ui/icons.jsx'
 import Popup from '../ui/Popup.jsx'
-import EditStep, { Remove } from './EditStep.jsx'
+import EditSteps, { Remove } from './EditSteps.jsx'
 
 export default function EditWorks({ projectId, unitId, onClose }) {
   const { projects, units, works, trades, actions, can } = useData()
@@ -16,7 +16,7 @@ export default function EditWorks({ projectId, unitId, onClose }) {
   const word = projects.find((x) => x.id === p).unitWord
   const rows = buildRows(works[p], trades[p], unitId, todayIso())
   const mayWorks = can.may('works', p)
-  const maySteps = can.may('steps', p)
+  const maySteps = can.may('steps', p) || can.may('subSteps', p)
   const mayDates = can.may('dates', p)
   return (
     <Popup title={'Edit ' + [mayWorks && 'works', maySteps && 'steps'].filter(Boolean).join(' and ')} subtitle={unit.title} onClose={onClose}>
@@ -45,8 +45,7 @@ export default function EditWorks({ projectId, unitId, onClose }) {
                   )}
                   {maySteps && (
                     <div className="fl"><span>Steps, only in {unit.title}</span>
-                      {row.hasSteps && row.steps.map((s) => <EditStep key={s.id} projectId={p} work={s} />)}
-                      <AddRow label={`New step in ${row.name}`} placeholder="New step, e.g. First fix" onAdd={(name) => run(() => actions.addSteps(p, unit, row, [name]))} />
+                      <EditSteps projectId={p} unit={unit} row={row} />
                     </div>
                   )}
                   {mayDates && (

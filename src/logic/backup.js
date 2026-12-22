@@ -31,6 +31,7 @@ const FIELDS = {
   works: {
     unitId: text, tradeId: text, step: text, order: number, contractorIds: texts, done: flag, start: optional(day), deadline: day,
     postponed: (x) => number(x) && x >= 0, note: text, irSubmitted: optional(flag), irApproved: optional(flag),
+    subs: optional((x) => isObject(x) && Object.values(x).every((s) => isObject(s) && optional(text)(s.name) && optional(number)(s.order))), subDone: optional(texts),
   },
   // an invoice from before the checklist has only a status; addedOn is missing on those added before the dates
   invoices: {

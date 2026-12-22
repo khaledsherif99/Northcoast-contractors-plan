@@ -1,7 +1,8 @@
 // @vitest-environment node
-import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
-import { collection, doc, getDoc, getDocs, query, where, writeBatch } from 'firebase/firestore'
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest'
+import { collection, doc, getDoc, getDocs, query, setDoc, where, writeBatch } from 'firebase/firestore'
 import { makeActions } from '../../src/data/actions.js'
+import { subsOf, withSubs } from '../../src/logic/progress.js'
 import { todayIso } from '../../src/logic/dates.js'
 import { dbFor, people, seed, setRole, startEnv } from './env.js'
 
@@ -23,7 +24,7 @@ async function open(who = 'manager', name = 'Manager') {
     const part = async (x) => ({ p1: await list(db, 'projects/p1/' + x) })
     Object.assign(state, {
       projects: role === 'admin' ? await list(db, 'projects') : await mine(), contractors: await list(db, 'contractors'),
-      units: await part('units'), works: await part('works'), trades: await part('trades'),
+      units: await part('units'), works: { p1: (await part('works')).p1.map(withSubs) }, trades: await part('trades'),
     })
   }
   await load()
@@ -321,4 +322,129 @@ test('removing the only step clears its IR, so a new First fix starts clean', as
   s.actions.removeStep('p1', s.state.works.p1[0])
   await s.settle()
   expect(s.state.works.p1[0]).toMatchObject({ step: '', done: false, irSubmitted: false, irApproved: false })
+})
+
+describe('sub-steps', () => {
+  const w1 = (s) => s.state.works.p1.find((w) => w.id === 'w1')
+  const names = (s) => subsOf(w1(s)).map((x) => [x.name, x.done])
+  /** Runs changes one after the other, each on what the last one left. */
+  async function begin(who, name) {
+    const s = await open(who, name)
+    s.do = async (change) => { change(s.actions, w1(s)); await s.settle() }
+    return s
+  }
+  const withTwo = async () => {
+    const s = await begin()
+    await s.do((a) => a.addSteps('p1', s.unit, s.row(), ['First fix']))
+    await s.do((a, w) => a.addSubs('p1', w, ['Pipes', 'Wires']))
+    return s
+  }
+
+  test('ticking all finishes the step, a new one reopens it, removing the open one finishes it', async () => {
+    const s = await withTwo()
+    expect(names(s)).toEqual([['Pipes', false], ['Wires', false]])
+    const sup = await begin('supervisor', 'Super')
+    await sup.do((a, w) => a.setSubDone('p1', w, subsOf(w)[0], true))
+    expect(w1(sup).done).toBe(false)
+    await sup.do((a, w) => a.setSubDone('p1', w, subsOf(w)[1], true))
+    expect((await list(sup.db, 'projects/p1/works'))[0].done).toBe(true) // stored too: the calendar reads it
+    await s.settle()
+    await s.do((a, w) => a.addSubs('p1', w, ['Boxes']))
+    expect(w1(s).done).toBe(false)
+    await s.do((a, w) => a.removeSub('p1', w, subsOf(w)[2]))
+    expect(names(s)).toEqual([['Pipes', true], ['Wires', true]])
+    expect((await list(s.db, 'projects/p1/works'))[0].done).toBe(true)
+  })
+  test('renamed, moved, refused twice, and gone with the step', async () => {
+    const s = await withTwo()
+    expect(() => s.actions.addSubs('p1', w1(s), ['pipes'])).toThrow('already exists')
+    expect(() => s.actions.renameSub('p1', w1(s), subsOf(w1(s))[0], 'WIRES')).toThrow('already exists')
+    expect(() => s.actions.addSubs('p1', w1(s), Array.from({ length: 49 }, (_, i) => 'n' + i))).toThrow('50')
+    await s.do((a, w) => a.moveSub('p1', w, subsOf(w)[1], -1))
+    await s.do((a, w) => a.renameSub('p1', w, subsOf(w)[1], 'Conduits'))
+    expect(names(s).map(([n]) => n)).toEqual(['Wires', 'Conduits'])
+    await s.do((a, w) => a.removeStep('p1', w))
+    expect(w1(s)).toMatchObject({ step: '', done: false })
+    expect(w1(s)).not.toHaveProperty('subs')
+  })
+  test('steps move, and stay at the ends', async () => {
+    const s = await begin()
+    await s.do((a) => a.addSteps('p1', s.unit, s.row(), ['A', 'B', 'C']))
+    const row = () => ({ ...s.row(), steps: s.row().steps.sort((a, b) => a.order - b.order) })
+    s.actions.moveStep('p1', row(), row().steps[2], -1)
+    await s.settle()
+    expect(row().steps.map((w) => w.step)).toEqual(['A', 'C', 'B'])
+    const before = s.commits.length
+    s.actions.moveStep('p1', row(), row().steps[0], -1)
+    expect(s.commits).toHaveLength(before)
+  })
+  test('the IR is approved only after every sub-step, and holds them until taken back', async () => {
+    const s = await withTwo()
+    expect(() => s.actions.setIr('p1', w1(s), 'irApproved', true)).toThrow('Finish all sub-steps first')
+    for (const i of [0, 1]) await s.do((a, w) => a.setSubDone('p1', w, subsOf(w)[i], true))
+    await s.do((a, w) => a.setIr('p1', w, 'irApproved', true))
+    expect(w1(s)).toMatchObject({ irApproved: true, done: true })
+    expect(() => s.actions.setSubDone('p1', w1(s), subsOf(w1(s))[0], false)).toThrow('Take back')
+    expect(() => s.actions.addSubs('p1', w1(s), ['Late'])).toThrow('Take back')
+    await s.do((a, w) => a.setIr('p1', w, 'irApproved', false))
+    expect(w1(s)).toMatchObject({ irApproved: false, done: true })
+  })
+  test('everywhere: splits, adds and completes, never twice', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const put = (id, more) => setDoc(doc(ctx.firestore(), 'projects/p1/works/' + id), { unitId: id, tradeId: 't1', step: '', order: 0, contractorIds: ['c1'], done: false, start: null, deadline: null, postponed: 0, note: '', ...more })
+      await put('u2', { step: 'Second fix' })
+      await put('u3', { step: 'first FIX', subs: { a: { name: 'Pipes', order: 0 } }, subDone: ['a'], done: true })
+    })
+    const s = await begin()
+    const add = () => s.actions.addEverywhere('p1', s.state.trades.p1[0], 'First fix', ['Pipes', 'Wires'])
+    const before = Object.fromEntries((await list(s.db, 'projects/p1/works')).map(({ id, step, done, subs, subDone, contractorIds }) => [id, { step, done, subs: subs ?? {}, subDone: subDone ?? [], contractorIds }]))
+    const items = add()
+    expect(items).toHaveLength(3)
+    await s.settle()
+    const got = s.state.works.p1.filter((w) => w.step !== 'Second fix').map((w) => [w.unitId, w.contractorIds, w.done, subsOf(w).map((x) => [x.name, x.done])]).sort()
+    expect(got).toEqual([
+      ['u1', ['c1'], false, [['Pipes', false], ['Wires', false]]],
+      ['u2', [], false, [['Pipes', false], ['Wires', false]]],
+      ['u3', ['c1'], false, [['Pipes', true], ['Wires', false]]],
+    ])
+    expect(add).toThrow('already there')
+    expect(s.actions.undoEverywhere('p1', 'First fix', items, true)).toEqual({ undone: 3, kept: 0, open: 0 })
+    await s.settle()
+    const after = Object.fromEntries((await list(s.db, 'projects/p1/works')).map(({ id, step, done, subs, subDone, contractorIds }) => [id, { step, done, subs: subs ?? {}, subDone: subDone ?? [], contractorIds }]))
+    expect(after).toEqual(before)
+  })
+  test('everywhere works in a large project', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const batch = writeBatch(ctx.firestore())
+      for (let i = 0; i < 460; i++) batch.set(doc(ctx.firestore(), 'projects/p1/works/x' + i), { unitId: 'x' + i, tradeId: 't1', step: '', order: 0, contractorIds: [], done: false, start: null, deadline: null, postponed: 0, note: '' })
+      await batch.commit()
+    })
+    const s = await begin()
+    const items = s.actions.addEverywhere('p1', s.state.trades.p1[0], 'First fix', ['Pipes'])
+    expect(items).toHaveLength(461)
+    await s.settle()
+    expect(s.state.works.p1.every((w) => w.step === 'First fix' && subsOf(w).length === 1)).toBe(true)
+    s.actions.undoEverywhere('p1', 'First fix', items, true)
+    await s.settle()
+    expect(s.state.works.p1.every((w) => w.step === '' && !w.subs)).toBe(true)
+  }, 20_000)
+  test('undo keeps what was worked on, and finishes again what it had reopened', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const put = (id, more) => setDoc(doc(ctx.firestore(), 'projects/p1/works/' + id), { unitId: id, tradeId: 't1', step: '', order: 0, contractorIds: [], done: true, start: null, deadline: null, postponed: 0, note: '', ...more })
+      await put('u2')
+      await put('u3', { step: 'First fix' })
+    })
+    const s = await begin()
+    const items = s.actions.addEverywhere('p1', s.state.trades.p1[0], 'First fix', ['Pipes', 'Wires'])
+    await s.settle()
+    expect(s.state.works.p1.some((w) => w.done)).toBe(false)
+    await s.do((a, w) => a.setSubDone('p1', w, subsOf(w)[0], true))
+    expect(s.actions.undoEverywhere('p1', 'First fix', items, true)).toEqual({ undone: 2, kept: 1, open: 0 })
+    await s.settle()
+    expect(names(s)).toEqual([['Pipes', true], ['Wires', false]])
+    const at = (id) => s.state.works.p1.find((w) => w.id === id)
+    expect(at('u2')).toMatchObject({ step: '', done: true })
+    expect(at('u3')).toMatchObject({ step: 'First fix', done: true })
+    expect(subsOf(at('u3'))).toEqual([])
+  })
 })

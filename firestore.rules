@@ -41,6 +41,12 @@ service cloud.firestore {
       return r.get('steps', r.get('works', false)) == true
         && (r.get('allProjects', false) == true || email() in project.get('people', []));
     }
+    // and one saved before sub-steps had theirs takes them from steps
+    function subStepsOn(project) {
+      let r = rules();
+      return r.get('subSteps', r.get('steps', r.get('works', false))) == true
+        && (r.get('allProjects', false) == true || email() in project.get('people', []));
+    }
     // "error || true" is true, so first make sure there is a role at all
     function sees(project) {
       let r = rules();
@@ -59,7 +65,7 @@ service cloud.firestore {
     function blankWork() {
       let w = request.resource.data;
       return w.done == false && w.contractorIds == [] && w.start == null && w.deadline == null && w.postponed == 0
-        && !w.keys().hasAny(['irSubmitted', 'irApproved']) && w.updatedBy == email();
+        && !w.keys().hasAny(['irSubmitted', 'irApproved', 'subDone']) && w.updatedBy == email();
     }
     // yes or no, and approved only when submitted
     function goodIr() {
@@ -78,10 +84,33 @@ service cloud.firestore {
     function goodStep() {
       let w = request.resource.data;
       let c = changed();
-      return onlyChanges(['step', 'order', 'done', 'irSubmitted', 'irApproved'])
+      return onlyChanges(['step', 'order', 'done', 'irSubmitted', 'irApproved', 'subs', 'subDone'])
+        && (!c.hasAny(['subs', 'subDone']) || (w.step == '' && noSubs()))
         && (w.done == false || !c.hasAny(['done']))
         && (!c.hasAny(['irSubmitted', 'irApproved'])
           || (w.step == '' && w.get('irSubmitted', false) == false && w.get('irApproved', false) == false));
+    }
+    function noSubs() { return !request.resource.data.keys().hasAny(['subs', 'subDone']); }
+    function subsAreMap() {
+      let w = request.resource.data;
+      return w.step != '' && w.subs is map && w.subs.size() <= 50;
+    }
+    function allSubsTicked() {
+      let w = request.resource.data;
+      return w.get('subDone', []).hasAll(w.get('subs', {}).keys());
+    }
+    // an approved step has no open sub-step
+    function irKeepsSubs() { return request.resource.data.get('irApproved', false) == false || allSubsTicked(); }
+    // changing the list of sub-steps ticks none; the step is done only when all that are left were ticked
+    function goodSubs() {
+      let w = request.resource.data;
+      return onlyChanges(['subs', 'subDone', 'done']) && subsAreMap() && irKeepsSubs()
+        && resource.data.get('subDone', []).hasAll(w.get('subDone', []))
+        && (w.done == false || !changed().hasAny(['done']) || (w.subs.size() > 0 && allSubsTicked()));
+    }
+    // a work without steps gets its first step together with sub-steps
+    function goodSplit() {
+      return onlyChanges(['step', 'subs', 'done']) && resource.data.step == '' && request.resource.data.done == false && subsAreMap() && irKeepsSubs();
     }
     function isDay(x) { return x is string && x.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'); }
     function flagOrMissing(d, key) { return d.get(key, false) is bool; }
@@ -178,16 +207,19 @@ service cloud.firestore {
       match /works/{id} {
         allow read: if admin() || sees(projectOf(p));
         allow create: if admin();
-        allow create: if blankWork() && request.resource.data.step == '' && hasOn('works', projectOf(p));
-        allow create: if blankWork() && request.resource.data.step != '' && stepsOn(projectOf(p));
-        allow create: if blankWork() && creating(p);
+        allow create: if blankWork() && noSubs() && request.resource.data.step == '' && hasOn('works', projectOf(p));
+        allow create: if blankWork() && noSubs() && request.resource.data.step != '' && stepsOn(projectOf(p));
+        allow create: if blankWork() && subsAreMap() && stepsOn(projectOf(p)) && subStepsOn(projectOf(p));
+        allow create: if blankWork() && noSubs() && creating(p);
         allow update: if admin()
-          || (onlyChanges(['done']) && hasOn('tick', projectOf(p)))
+          || (onlyChanges(['done', 'subDone']) && request.resource.data.get('subDone', []) is list && irKeepsSubs() && hasOn('tick', projectOf(p)))
           || (onlyChanges(['irSubmitted']) && goodIr() && hasOn('irSubmit', projectOf(p)))
-          || (onlyChanges(['irSubmitted', 'irApproved', 'done']) && goodIr() && tickFollowsIr() && bothOn('irApprove', 'irSubmit', projectOf(p)))
+          || (onlyChanges(['irSubmitted', 'irApproved', 'done']) && goodIr() && irKeepsSubs() && tickFollowsIr() && bothOn('irApprove', 'irSubmit', projectOf(p)))
           || (onlyChanges(['contractorIds']) && bothOn('assign', 'seeContractors', projectOf(p)))
           || (onlyChanges(['start', 'deadline', 'postponed']) && goodDates() && hasOn('dates', projectOf(p)))
-          || (goodStep() && stepsOn(projectOf(p)));
+          || (goodStep() && stepsOn(projectOf(p)))
+          || (goodSubs() && subStepsOn(projectOf(p)))
+          || (goodSplit() && stepsOn(projectOf(p)) && subStepsOn(projectOf(p)));
         allow delete: if hasOn('works', projectOf(p)) || (resource.data.step != '' && stepsOn(projectOf(p)));
       }
       match /invoices/{id} {

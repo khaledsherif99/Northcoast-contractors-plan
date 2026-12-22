@@ -6,12 +6,12 @@ const can = (member, rules, projects = [{ id: 'p', people: ['me'] }, { id: 'q', 
   makeCan({ id: 'me', ...member }, rules ? [{ id: 'r', rules }] : [], projects)
 
 test('starting values', () => {
-  expect(RULES).toHaveLength(22)
+  expect(RULES).toHaveLength(23)
   expect(STARTING_ROLES.map((r) => r.name)).toEqual(['Admin', 'Project manager', 'Manager', 'Supervisor'])
   for (const r of STARTING_ROLES) for (const k of ['seeInvoices', 'invoices', 'seeVo', 'vo']) expect(r.rules).not.toHaveProperty(k) // private until the admin decides
   expect(Object.keys(role('supervisor').rules).sort()).toEqual(['chat', 'comment', 'irSubmit', 'seeComments', 'seeContractors', 'tick'])
   expect(Object.keys(role('manager').rules).sort()).toEqual(
-    ['assign', 'chat', 'comment', 'contractorList', 'dates', 'details', 'irApprove', 'irSubmit', 'seeComments', 'seeContractors', 'steps', 'tick', 'weights', 'works'])
+    ['assign', 'chat', 'comment', 'contractorList', 'dates', 'details', 'irApprove', 'irSubmit', 'seeComments', 'seeContractors', 'steps', 'subSteps', 'tick', 'weights', 'works'])
   expect(role('projectManager').rules).toEqual(role('manager').rules)
 })
 test('a rule works only on assigned projects, unless the role covers all', () => {
@@ -41,6 +41,9 @@ test('a role from before steps had their own rule keeps them with works', () => 
   expect(withSteps({ works: true }).steps).toBe(true)
   expect(withSteps({ works: true, steps: false }).steps).toBe(false)
   expect(withSteps({}).steps).not.toBe(true)
+  expect(withSteps({ works: true }).subSteps).toBe(true)
+  expect(withSteps({ works: true, steps: false }).subSteps).toBe(false)
+  expect(withSteps({ steps: true, subSteps: false }).subSteps).toBe(false)
 })
 test('old lists become one, only for people who still have that role', () => {
   const members = [{ id: 'a', role: 'manager' }, { id: 'b', role: 'supervisor' }, { id: 'c', role: 'supervisor' }]

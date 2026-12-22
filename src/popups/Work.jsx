@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import { useData, useRun, useToast } from '../data/contexts.js'
 import { daysLeft, started, startsIn, todayIso } from '../logic/dates.js'
-import { hasIr } from '../logic/progress.js'
+import { hasIr, stepShare, subsOf } from '../logic/progress.js'
 import { AddRow, ContractorInput, DateInput, SavedInput } from '../ui/fields.jsx'
 import { Chevron } from '../ui/icons.jsx'
 import Popup from '../ui/Popup.jsx'
 import { DueTag, PostponedTag, StartTag } from '../ui/Tags.jsx'
 import Tick from '../ui/Tick.jsx'
 import Comments from './Comments.jsx'
-import EditStep from './EditStep.jsx'
+import EditSteps from './EditSteps.jsx'
 
 const namesOf = (work, contractors) => work.contractorIds.map((id) => contractors.find((c) => c.id === id)?.name).filter(Boolean).join(' & ')
 
@@ -50,6 +50,7 @@ function Fields({ projectId, work }) {
 /** Where the inspection request of this step is. Approving it ticks the step. */
 function Ir({ projectId, work }) {
   const { actions, can } = useData()
+  const run = useRun()
   const approve = can.may('irApprove', projectId)
   // taking back an approved one also takes back the approval
   const submit = can.may('irSubmit', projectId) && (approve || !work.irApproved)
@@ -57,7 +58,7 @@ function Ir({ projectId, work }) {
     <div className="ir">
       {[['irSubmitted', 'IR submitted', submit], ['irApproved', 'IR approved', approve]].map(([key, text, may]) =>
         may ? (
-          <label className="prow pick" key={key}><input type="checkbox" checked={work[key] === true} onChange={(e) => actions.setIr(projectId, work, key, e.target.checked)} /><span>{text}</span></label>
+          <label className="prow pick" key={key}><input type="checkbox" checked={work[key] === true} onChange={(e) => run(() => actions.setIr(projectId, work, key, e.target.checked))} /><span>{text}</span></label>
         ) : <p className="sub" key={key}>{work[key] ? text + ' ✓' : text + ': not yet'}</p>)}
     </div>
   )
@@ -72,17 +73,23 @@ function Countdown({ work }) {
 }
 
 function Step({ projectId, work, tradeName }) {
-  const { projects, contractors, actions, can } = useData()
+  const { contractors, actions, can } = useData()
+  const run = useRun()
   const [open, setOpen] = useState(false)
   const names = namesOf(work, contractors)
+  const subs = subsOf(work)
+  const mayTick = can.may('tick', projectId)
+  // with sub-steps, their ticks finish it
+  const tick = () => (subs.length ? setOpen(true) : actions.setDone(projectId, work, !work.done))
   return (
     <div className={'stpc' + (open ? ' open' : '')} role="group" aria-label={work.step}>
       <div className="rr">
-        {can.may('tick', projectId) ? <Tick name={work.step} done={work.done} onClick={() => actions.setDone(projectId, work, !work.done)} /> : <span className="gap" />}
+        {mayTick ? <Tick name={work.step} done={work.done} share={stepShare(work)} onClick={tick} /> : <span className="gap" />}
         <button className="nm" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
-          <span className="n" dir="auto">{work.step}{work.done && !can.may('tick', projectId) && ' ✓'}</span>
+          <span className="n" dir="auto">{work.step}{work.done && !mayTick && ' ✓'}</span>
           <span className="sm">
             {can.may('seeContractors') && <span dir="auto">{names || 'Not assigned yet'}</span>}
+            {subs.length > 0 && <span className="tag">{subs.filter((s) => s.done).length} of {subs.length} sub-steps</span>}
             {work.note && <span className="tag">{work.note}</span>}
             <Countdown work={work} />
             <PostponedTag times={work.postponed} />
@@ -91,7 +98,22 @@ function Step({ projectId, work, tradeName }) {
         <span className="chev"><Chevron /></span>
       </div>
       {hasIr(tradeName, work.step) && <Ir projectId={projectId} work={work} />}
-      {open && <div className="stpb"><Fields projectId={projectId} work={work} />{can.may('steps', projectId) && <div className="fl"><span>Name of this step in this {projects.find((p) => p.id === projectId).unitWord}</span><EditStep projectId={projectId} work={work} /></div>}</div>}
+      {open && (
+        <div className="stpb">
+          {(subs.length > 0 || can.may('subSteps', projectId)) && (
+            <div className="subs" role="group" aria-label={'Sub-steps of ' + work.step}>
+              {subs.map((s) => (
+                <div className="rr" key={s.id}>
+                  {mayTick ? <Tick name={s.name} done={s.done} onClick={() => run(() => actions.setSubDone(projectId, work, s, !s.done))} /> : <span className="gap" />}
+                  <span className="n" dir="auto">{s.name}{s.done && !mayTick && ' ✓'}</span>
+                </div>
+              ))}
+              {can.may('subSteps', projectId) && <AddRow label={'Add sub-step to ' + work.step} placeholder="Add a sub-step" onAdd={(name) => run(() => actions.addSubs(projectId, work, [name]))} />}
+            </div>
+          )}
+          <Fields projectId={projectId} work={work} />
+        </div>
+      )}
     </div>
   )
 }
@@ -100,6 +122,8 @@ export default function Work({ projectId, unit, row, comments, blocked, onClose 
   const { projects, trades, actions, can } = useData()
   const run = useRun()
   const may = (rule) => can.may(rule, projectId)
+  const [editing, setEditing] = useState(false)
+  const mayEdit = row.hasSteps && (may('steps') || may('subSteps'))
   const trade = trades[projectId].find((t) => t.id === row.tradeId)
   const left = row.steps.filter((s) => !s.done).map((s) => s.step)
   const addSteps = (names) => run(() => actions.addSteps(projectId, unit, row, names))
@@ -109,10 +133,13 @@ export default function Work({ projectId, unit, row, comments, blocked, onClose 
       <div className="form">
         {blocked && left.length > 0 && <p className="ban" role="status">Finish all steps first. Left: {left.join(', ')}</p>}
         <section className="blk">
-          <h3 className="sec">{row.hasSteps ? 'Steps' : may('seeContractors') ? 'Contractor and dates' : 'Dates'} {!row.hasSteps && <><Countdown work={row.steps[0]} /> <PostponedTag times={row.postponed} /></>}</h3>
+          <div className="rhead">
+            <h3 className="sec">{row.hasSteps ? 'Steps' : may('seeContractors') ? 'Contractor and dates' : 'Dates'} {!row.hasSteps && <><Countdown work={row.steps[0]} /> <PostponedTag times={row.postponed} /></>}</h3>
+            {mayEdit && <button className="chip" type="button" aria-pressed={editing} onClick={() => setEditing(!editing)}>{editing ? 'Finish editing' : 'Edit steps'}</button>}
+          </div>
           {!row.hasSteps && row.steps[0].note && <p className="sub" dir="auto">{row.steps[0].note}</p>}
-          {row.hasSteps ? row.steps.map((s) => <Step key={s.id} projectId={projectId} work={s} tradeName={row.name} />) : <Fields projectId={projectId} work={row.steps[0]} />}
-          {row.hasSteps && may('steps') && addStep}
+          {mayEdit && editing ? <EditSteps projectId={projectId} unit={unit} row={row} /> : row.hasSteps ? row.steps.map((s) => <Step key={s.id} projectId={projectId} work={s} tradeName={row.name} />) : <Fields projectId={projectId} work={row.steps[0]} />}
+          {row.hasSteps && !editing && may('steps') && addStep}
         </section>
         {may('seeComments') && (
           <section className="blk">
@@ -139,7 +166,7 @@ export default function Work({ projectId, unit, row, comments, blocked, onClose 
             </label>
           </details>
         )}
-        {['steps', 'assign', 'dates', 'weights'].some(may) && <p className="hint">Changes save by themselves.</p>}
+        {['steps', 'subSteps', 'assign', 'dates', 'weights'].some(may) && <p className="hint">Changes save by themselves.</p>}
       </div>
     </Popup>
   )

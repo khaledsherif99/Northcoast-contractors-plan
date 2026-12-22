@@ -29,6 +29,7 @@ export default function Menu({ section, projectId, onClose }) {
         <>
           <div className="blk">
           {may('details') && item('Project settings', 'projectSettings', 'Name, text and pictures')}
+          {(may('steps') || may('subSteps')) && item(may('steps') ? 'Add steps everywhere' : 'Add sub-steps everywhere', 'stepsEverywhere', `The same in every ${project.unitWord}`)}
           {may('weights') && item('Weights', 'weights', 'How much each work counts')}
           <button className="mi" type="button" onClick={exportCalendar}>Add deadlines to my calendar</button>
           </div>

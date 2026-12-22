@@ -3,7 +3,9 @@ import {
 } from 'firebase/firestore'
 import { RULES } from '../logic/access.js'
 import { todayIso } from '../logic/dates.js'
+import { planEverywhere, planUndo, same } from '../logic/everywhere.js'
 import { STAGES, stagesOf } from '../logic/invoices.js'
+import { subsOf } from '../logic/progress.js'
 import { VO_CHECKS } from '../logic/vo.js'
 import { whileOnline } from './online.js'
 
@@ -16,12 +18,32 @@ export const deadlineChange = (work, deadline) => ({
 export const PARTS = ['images', 'units', 'trades', 'works', 'comments', 'invoices', 'vo']
 export const EMAIL = /^[^\s@/]+@[^\s@/]+\.[^\s@/]+$/ // no slash: the email is the document's name
 const CHUNK = 450 // Firestore allows 500 writes in one batch; one of ours is the history entry
-const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase()
 const chunks = (list) => Array.from({ length: Math.ceil(list.length / CHUNK) }, (_, i) => list.slice(i * CHUNK, (i + 1) * CHUNK))
 const named = (text) => {
   const name = text.trim()
   if (!name) throw new Error('Type a name first')
   return name
+}
+
+const MAX_SUBS = 50 // firestore.rules has the same limit
+/** The names of new sub-steps, checked against those already there. */
+const newSubs = (work, texts) => {
+  const names = texts.map(named)
+  const old = subsOf(work)
+  if (names.some((n, i) => old.some((s) => same(s.name, n)) || names.findIndex((m) => same(m, n)) !== i)) throw new Error('This sub-step already exists')
+  if (old.length + names.length > MAX_SUBS) throw new Error(`A step can have ${MAX_SUBS} sub-steps at most`)
+  return names
+}
+const notApproved = (work) => {
+  if (work.irApproved) throw new Error('Take back the IR approval first')
+}
+/** The list with one item moved up (-1) or down (1), or null when it cannot. */
+const moved = (list, id, by) => {
+  const from = list.findIndex((x) => x.id === id)
+  if (from < 0 || !list[from + by]) return null
+  const next = list.filter((x) => x.id !== id)
+  next.splice(from + by, 0, list[from])
+  return next
 }
 
 const checkInvoice = ({ code, name }, others) => {
@@ -78,6 +100,10 @@ export function makeActions({ db, member, data, onCommit }) {
   const unitName = (p, id) => (data().units[p] ?? []).find((u) => u.id === id)?.title ?? ''
   const workName = (p, w) => (tradesOf(p).find((t) => t.id === w.tradeId)?.name ?? 'work') + (w.step ? ' – ' + w.step : '')
   const where = (p, w) => `${workName(p, w)} · ${unitName(p, w.unitId)}`
+  const subMap = (p, names, start = 0) => Object.fromEntries(names.map((name, i) => [inside(p, 'works').id, { name, order: start + i }]))
+  // each one is its own field, so two people adding at the same time keep both
+  const asFields = (subs) => Object.fromEntries(Object.entries(subs).map(([id, sub]) => ['subs.' + id, sub]))
+  const nextSub = (w) => Math.max(-1, ...subsOf(w).map((s) => s.order)) + 1
   const free = (name, list) => {
     if (list.some((x) => same(x.name, name))) throw new Error('This name is already used')
     return name
@@ -88,9 +114,13 @@ export function makeActions({ db, member, data, onCommit }) {
     // approved means it was submitted; taking back the submission takes back the approval
     setIr(p, w, key, value) {
       const approved = key === 'irApproved'
+      const subs = subsOf(w)
+      if (approved && value && subs.some((s) => !s.done)) throw new Error('Finish all sub-steps first')
       const change = { irSubmitted: value || approved }
       // an approved step is done, and open again when the approval is taken back
-      if (approved || w.irApproved) change.irApproved = change.done = value && approved
+      if (approved || w.irApproved) change.irApproved = value && approved
+      // with sub-steps, their ticks alone say whether it is done
+      if (change.irApproved !== undefined && !subs.length) change.done = change.irApproved
       const tick = change.done === undefined || change.done === w.done ? '' : change.done ? ', marked done' : ', reopened'
       saveWork(p, w, `IR ${approved ? 'approved' : 'submitted'}${value ? '' : ', taken back'}${tick}: ${where(p, w)}`, change)
     },
@@ -136,9 +166,77 @@ export function makeActions({ db, member, data, onCommit }) {
       if (worksOf(p).some((x) => x.id !== w.id && x.unitId === w.unitId && x.tradeId === w.tradeId && same(x.step, step))) throw new Error('This step already exists')
       saveWork(p, w, `renamed step ${where(p, w)} to ${step}`, { step })
     },
+    /** by: -1 is up, 1 is down */
+    moveStep(p, row, w, by) {
+      const next = moved(row.steps, w.id, by)
+      if (next) save(p, `moved step ${by < 0 ? 'up' : 'down'}: ${where(p, w)}`, (b) =>
+        next.forEach((s, order) => s.order !== order && b.update(inside(p, 'works', s.id), { order, ...stamp() })))
+    },
+    addSubs(p, w, texts) {
+      notApproved(w)
+      const names = newSubs(w, texts)
+      saveWork(p, w, `added sub-steps to ${where(p, w)}: ${names.join(', ')}`, { ...asFields(subMap(p, names, nextSub(w))), done: false })
+    },
+    setSubDone(p, w, sub, done) {
+      notApproved(w)
+      const all = done && subsOf(w).every((s) => s.done || s.id === sub.id)
+      saveWork(p, w, `${done ? 'marked done' : 'reopened'}: ${sub.name}, ${where(p, w)}`, { subDone: done ? arrayUnion(sub.id) : arrayRemove(sub.id), done: all })
+    },
+    renameSub(p, w, sub, text) {
+      const name = named(text)
+      if (subsOf(w).some((s) => s.id !== sub.id && same(s.name, name))) throw new Error('This sub-step already exists')
+      saveWork(p, w, `renamed sub-step ${sub.name} to ${name}, ${where(p, w)}`, { [`subs.${sub.id}.name`]: name })
+    },
+    moveSub(p, w, sub, by) {
+      const next = moved(subsOf(w), sub.id, by)
+      if (next) saveWork(p, w, `moved sub-step ${by < 0 ? 'up' : 'down'}: ${sub.name}, ${where(p, w)}`, Object.fromEntries(next.map((s, order) => [`subs.${s.id}.order`, order])))
+    },
+    removeSub(p, w, sub) {
+      const rest = subsOf(w).filter((s) => s.id !== sub.id)
+      saveWork(p, w, `removed sub-step: ${sub.name}, ${where(p, w)}`, {
+        [`subs.${sub.id}`]: deleteField(), subDone: arrayRemove(sub.id), ...(rest.length && { done: rest.every((s) => s.done) }),
+      })
+    },
+    /** The same step and sub-steps for one work in every unit that has it. What is already there is not added twice. Returns what undoEverywhere needs. */
+    addEverywhere(p, trade, stepText, subTexts, onlyExisting) {
+      const step = named(stepText)
+      const names = newSubs({}, subTexts)
+      if ([step, ...names].some((n) => n.length > 100)) throw new Error('Keep each name under 100 characters')
+      const plan = planEverywhere(worksOf(p), trade.id, step, names, onlyExisting)
+      if (!plan.length) throw new Error('Nothing to add: it is already there')
+      plan.forEach((c) => c.work && newSubs(c.work, c.names))
+      const items = []
+      saveAll(p, `added to every ${trade.name}: ${step}${names.length ? ' (' + names.join(', ') + ')' : ''}`, plan, (b, c) => {
+        const ref = inside(p, 'works', c.work?.id)
+        const subs = subMap(p, c.names, c.work ? nextSub(c.work) : 0)
+        items.push({
+          id: ref.id, kind: !c.work ? 'new' : c.step ? 'split' : 'step', step: c.step ?? c.work.step, done: c.work?.done ?? false,
+          subs: Object.fromEntries(Object.entries(subs).map(([id, sub]) => [id, sub.name])),
+        })
+        if (!c.work) return b.set(ref, { ...newWork(c.unitId, trade.id, step, c.order), ...(names.length && { subs }) })
+        b.update(ref, { ...(c.step && { step: c.step }), ...asFields(subs), done: false, ...stamp() })
+      })
+      return items
+    },
+    /** Takes back what addEverywhere returned as items. mayTick: may also finish again what the addition reopened. */
+    undoEverywhere(p, label, items, mayTick) {
+      const { undo, kept } = planUndo(worksOf(p), items)
+      saveAll(p, `undid, in the whole project: ${label}`, undo, (b, { item, work, added, rest }) => {
+        const ref = inside(p, 'works', work.id)
+        if (item.kind === 'new') return b.delete(ref)
+        const change = item.kind === 'split'
+          ? { step: '', done: false, subs: deleteField(), subDone: deleteField() }
+          : { ...Object.fromEntries(added.map((s) => ['subs.' + s.id, deleteField()])), ...(rest.length && { done: rest.every((s) => s.done) }) }
+        b.update(ref, { ...change, ...stamp() })
+      })
+      // a tick is its own right, so it is its own write
+      const again = undo.filter(({ item, rest }) => item.done && !rest.length)
+      if (mayTick) saveAll(p, `marked done again after undoing: ${label}`, again, (b, { work }) => b.update(inside(p, 'works', work.id), { done: true, ...stamp() }))
+      return { undone: undo.length, kept, open: mayTick ? 0 : again.length }
+    },
     removeStep(p, w) {
       const alone = !worksOf(p).some((x) => x.id !== w.id && x.unitId === w.unitId && x.tradeId === w.tradeId)
-      if (alone) return saveWork(p, w, `removed step: ${where(p, w)}`, { step: '', done: false, ...((w.irSubmitted || w.irApproved) && { irSubmitted: false, irApproved: false }) })
+      if (alone) return saveWork(p, w, `removed step: ${where(p, w)}`, { step: '', done: false, ...(w.subs && { subs: deleteField(), subDone: deleteField() }), ...((w.irSubmitted || w.irApproved) && { irSubmitted: false, irApproved: false }) })
       save(p, `removed step: ${where(p, w)}`, (b) => b.delete(inside(p, 'works', w.id)))
     },
     removeCategory: (p, unit, row) =>
@@ -244,8 +342,8 @@ export function makeActions({ db, member, data, onCommit }) {
     /** changes: {rule: on}. Only these are written, so two admins do not undo each other. */
     saveRules(role, changes) {
       const texts = (on) => RULES.filter((r) => changes[r.key] === on).map((r) => `switched ${on ? 'on' : 'off'} ${r.text}`)
-      // an older role takes steps from works: store it, so changing works leaves steps as shown
-      const stored = 'works' in changes ? { steps: role.rules.steps === true, ...changes } : changes
+      // an older role takes steps from works, and sub-steps from steps: store them, so changing one leaves the others as shown
+      const stored = 'works' in changes || 'steps' in changes ? { steps: role.rules.steps === true, subSteps: role.rules.subSteps === true, ...changes } : changes
       const fields = Object.fromEntries(Object.entries(stored).map(([key, on]) => ['rules.' + key, on]))
       return saveNow(`${role.name}: ${[...texts(false), ...texts(true)].join(', ')}`, (tx) => tx.update(at('roles', role.id), fields))
     },

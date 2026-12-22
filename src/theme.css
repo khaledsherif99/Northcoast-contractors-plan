@@ -286,3 +286,10 @@ fieldset.blk.tl{padding:14px 16px}details.blk{display:block}
 /* installing to the Home Screen */
 .hha{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}.inst{font-weight:600;color:var(--ac);border-color:var(--ac)}
 #login .inst{min-height:44px;padding:0 18px;border-radius:999px}
+
+/* sub-steps, and editing steps in place */
+.subs{display:grid;gap:4px;padding-inline-start:12px;border-inline-start:2px solid var(--ln)}.subs .n{flex:1;min-width:0;overflow-wrap:anywhere}
+.eds{display:grid;gap:8px}.eds+.eds,.eds+.addrow{margin-top:12px}.eds .addrow{flex-wrap:wrap}.eds .addrow input{flex:1 1 170px}
+@media(max-width:480px){.eds .addrow:has(.mv) input{flex-basis:100%}.eds .mv:nth-child(2){margin-inline-start:auto}}
+.mv{width:44px;min-height:44px;border:1px solid var(--ln);border-radius:8px;background:none;color:var(--fg)}.mv:disabled{opacity:.35;cursor:default}
+.evw{display:grid;gap:12px}.evw textarea{width:100%;font-size:16px;padding:9px 10px;border-radius:8px;border:1px solid var(--ln);background:var(--sf);color:var(--fg);resize:vertical}.evw select{width:100%;font-size:16px}

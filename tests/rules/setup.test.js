@@ -61,7 +61,7 @@ test('switching works off in an older role leaves steps as shown', async () => {
   const db = admin()
   await updateDoc(doc(db, 'roles/manager'), { rules: { works: true } })
   await actionsFor(db).saveRules({ id: 'manager', name: 'Manager', rules: withSteps({ works: true }) }, { works: false })
-  expect((await get(db, 'roles/manager')).rules).toEqual({ works: false, steps: true })
+  expect((await get(db, 'roles/manager')).rules).toEqual({ works: false, steps: true, subSteps: true })
 })
 test('role names are unique, and a new role starts with nothing', async () => {
   const db = admin()

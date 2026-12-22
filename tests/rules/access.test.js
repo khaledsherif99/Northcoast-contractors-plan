@@ -16,6 +16,10 @@ const stamp = () => ({ updatedBy: me, updatedAt: serverTimestamp() })
 const words = () => ({ by: me, name: 'Manager', text: 'ok', at: serverTimestamp() })
 const blank = { unitId: 'u1', tradeId: 't1', step: '', order: 1, contractorIds: [], done: false, start: null, deadline: null, postponed: 0, note: '' }
 const change = (db, p, fields) => updateDoc(doc(db, `projects/${p}/works/w1`), { ...fields, ...stamp() })
+const subs = { a: { name: 'Pipes', order: 0 }, b: { name: 'Wires', order: 1 } }
+const stored = (fields, p = 'p1') => env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), `projects/${p}/works/w1`), fields))
+/** Makes w1 a step first. */
+const onStep = (act, more) => async (db, p = 'p1') => { await stored({ step: 'First fix', ...more }, p); return act(db, p) }
 const invoice = { code: 'B-2', name: 'Paint', head: false, prep: false, sub: false, appr: false, addedOn: '2026-12-20' }
 const vo = { text: 'Move the door', site: false, sd: false, qs: false, approved: false, addedOn: '2026-12-20' }
 const project = { name: 'New', description: '', createdBy: me, people: [me] }
@@ -32,6 +36,9 @@ const ROWS = [
   ['works', 'add a work', (db, p) => setDoc(doc(db, `projects/${p}/works/w2`), { ...blank, ...stamp() })],
   ['steps', 'split a work', (db, p) => change(db, p, { step: 'First fix', done: false })],
   ['steps', 'add a step', (db, p) => setDoc(doc(db, `projects/${p}/works/w2`), { ...blank, step: 'Second fix', ...stamp() })],
+  ['subSteps', 'add sub-steps', onStep((db, p) => change(db, p, { subs, done: false }))],
+  ['subSteps', 'remove one', onStep((db, p) => change(db, p, { subs: { a: subs.a }, subDone: ['a'], done: true }), { subs, subDone: ['a', 'b'] })],
+  ['tick', 'tick a sub-step', onStep((db, p) => change(db, p, { subDone: ['a'] }), { subs })],
   ['works', 'delete a work', (db, p) => deleteDoc(doc(db, `projects/${p}/works/w1`))],
   ['works', 'add a category', (db, p) => setDoc(doc(db, `projects/${p}/trades/t2`), { name: 'Painting', weight: 1, order: 1 })],
   ['works', 'rename a category', (db, p) => updateDoc(doc(db, `projects/${p}/trades/t1`), { name: 'Plaster' })],
@@ -140,6 +147,16 @@ describe('one rule cannot do another’s job', () => {
     ['steps', 'add a work', (db) => setDoc(doc(db, 'projects/p1/works/w2'), { ...blank, ...stamp() })],
     ['steps', 'remove a work without steps', (db) => deleteDoc(doc(db, 'projects/p1/works/w1'))],
     ['steps', 'approve an IR', (db) => change(db, 'p1', { irSubmitted: true, irApproved: true })],
+    ['tick', 'change sub-steps', onStep((db) => change(db, 'p1', { subs }))],
+    ['subSteps', 'add sub-steps to a work without steps', (db) => change(db, 'p1', { subs })],
+    ['subSteps', 'split a work', (db) => change(db, 'p1', { step: 'First fix', subs })],
+    ['subSteps', 'add a step', (db) => setDoc(doc(db, 'projects/p1/works/w2'), { ...blank, step: 'x', subs, ...stamp() })],
+    ['subSteps', 'rename a step', onStep((db) => change(db, 'p1', { step: 'x' }))],
+    ['subSteps', 'tick a sub-step', onStep((db) => change(db, 'p1', { subDone: ['a'] }), { subs })],
+    ['subSteps', 'finish the step while one is open', onStep((db) => change(db, 'p1', { subs: { a: subs.a }, done: true }), { subs, subDone: ['b'] })],
+    ['subSteps', 'add one under an approved IR', onStep((db) => change(db, 'p1', { subs }), { irSubmitted: true, irApproved: true })],
+    ['tick', 'reopen a sub-step under an approved IR', onStep((db) => change(db, 'p1', { subDone: ['a'] }), { subs, subDone: ['a', 'b'], irSubmitted: true, irApproved: true })],
+    ['irApprove', 'approve while a sub-step is open', onStep((db) => change(db, 'p1', { irSubmitted: true, irApproved: true }), { subs, subDone: ['a'] })],
     ['irApprove', 'tick without approving', (db) => change(db, 'p1', { done: true })],
     ['irApprove', 'approve and reopen', (db) => change(db, 'p1', { irSubmitted: true, irApproved: true, done: false, step: 'x' })],
     ['steps', 'tick', (db) => change(db, 'p1', { step: 'x', done: true })],
@@ -155,6 +172,13 @@ describe('one rule cannot do another’s job', () => {
     await setRole(env, 'manager', only({ key, rule: RULES.find((r) => r.key === key) }))
     await assertFails(act(as('manager')))
   })
+})
+test('steps without sub-steps: no sub-step is added, not even with a new step', async () => {
+  await setRole(env, 'manager', { steps: true, subSteps: false })
+  const db = as('manager')
+  await assertFails(setDoc(doc(db, 'projects/p1/works/w2'), { ...blank, step: 'x', subs, ...stamp() }))
+  await assertFails(change(db, 'p1', { step: 'First fix', subs }))
+  await assertFails(onStep((d) => change(d, 'p1', { subs }))(db))
 })
 test('nobody raises their own access, even with every rule on', async () => {
   await setRole(env, 'manager', { ...all, allProjects: false })
@@ -209,7 +233,6 @@ test('only admins see or change calendar addresses', async () => {
   for (const t of tries(as('admin'))) await assertSucceeds(t())
 })
 describe('steps', () => {
-  const stored = (fields) => env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), 'projects/p1/works/w1'), fields))
   test('a ticked step can be renamed and keeps its tick; it can be removed', async () => {
     await stored({ step: 'First fix', done: true })
     await setRole(env, 'manager', { steps: true })
@@ -219,6 +242,11 @@ describe('steps', () => {
   test.each([[{ works: true }, true], [{ works: true, steps: false }, false], [{}, false]])('a role with %o may change steps: %s', async (rules, may) => {
     await setRole(env, 'manager', rules)
     await (may ? assertSucceeds : assertFails)(change(as('manager'), 'p1', { step: 'First fix' }))
+  })
+  test.each([[{ works: true }, true], [{ steps: true }, true], [{ steps: true, subSteps: false }, false], [{ works: true, steps: false }, false]])('a role with %o may change sub-steps: %s', async (rules, may) => {
+    await stored({ step: 'First fix' })
+    await setRole(env, 'manager', rules)
+    await (may ? assertSucceeds : assertFails)(change(as('manager'), 'p1', { subs }))
   })
   test('approving ticks the step, taking it back reopens it, without the right to tick', async () => {
     await setRole(env, 'manager', { irSubmit: true, irApprove: true })

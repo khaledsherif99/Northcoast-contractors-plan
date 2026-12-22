@@ -5,6 +5,7 @@ import { makeActions } from './actions.js'
 import { createOutbox, settleOutbox } from './outbox.js'
 import { DataContext, useData, useSession, useToast } from './contexts.js'
 import { makeCan } from '../logic/access.js'
+import { withSubs } from '../logic/progress.js'
 import { setupAccess } from './setupAccess.js'
 import { projectsFor, useLostAccess, useRoles } from './useAccess.js'
 
@@ -48,7 +49,7 @@ function useProjectParts(ids) {
         listen(
           collection(db, 'projects', id, part),
           (snap) => {
-            const list = toList(snap)
+            const list = part === 'works' ? toList(snap).map(withSubs) : toList(snap)
             if (part === 'trades') list.sort((a, b) => a.order - b.order)
             if (part === 'units') list.sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }))
             setParts((old) => ({ ...old, [part]: { ...old[part], [id]: list } }))

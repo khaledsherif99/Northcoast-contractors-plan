@@ -50,7 +50,7 @@ export default function Unit({ projectId, unitId, onClose }) {
   const late = rows.filter((r) => r.late).length
   const percent = percentOf(unitProgress(rows))
   const moved = useMoved(unitId, rows)
-  const mayEdit = [can.may('works', p) && 'works', can.may('steps', p) && 'steps'].filter(Boolean).join(' and ')
+  const mayEdit = [can.may('works', p) && 'works', (can.may('steps', p) || can.may('subSteps', p)) && 'steps'].filter(Boolean).join(' and ')
   const notes = comments.filter((c) => !c.tradeId)
   const on = (tradeId) => comments.filter((c) => c.tradeId === tradeId)
   const close = () => setInner(null)
