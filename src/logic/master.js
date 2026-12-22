@@ -1,3 +1,4 @@
+import { namesOf } from './contractors.js'
 import { MAX_SUBS, moved, named, same } from './everywhere.js'
 import { subsOf } from './progress.js'
 
@@ -70,6 +71,9 @@ export const renameItem = (items, path, id, text) =>
 export const moveItem = (items, path, id, by) => within(items, path, (list) => moved(list, id, by) ?? list)
 export const removeItem = (items, path, id) => within(items, path, (list) => list.filter((x) => x.id !== id))
 
+/** ids: the contractor for this work; undefined takes the choice back. */
+export const pickContractor = (items, id, ids) => items.map((x) => (x.id === id ? { ...x, pick: ids } : x))
+
 const has = (list, x) => list.some((y) => y.id === x.id)
 /** Without any moving, what stays keeps its order and what is new comes last. */
 export const reordered = (before, after) =>
@@ -78,7 +82,7 @@ export const reordered = (before, after) =>
 /** Names one change. ids: of the item and what is around it; for a new order, of the item it is in. */
 export const keyOf = (kind, ids) => [kind, ...ids].join('\n')
 
-/** What was changed, in words the preview needs: {key, kind, path, name, to, units, ticks}. path: the names of what is around it. */
+/** What was changed, in words the preview needs: {key, kind, path, name, to, units, ticks}; for a contractor, `to` is a list of ids. path: the names of what is around it. */
 export function changesOf(before, after, path = [], ids = []) {
   const key = (kind, x) => keyOf(kind, [...ids, x.id])
   const found = before.filter((x) => !has(after, x)).map((x) => ({ key: key('remove', x), kind: 'remove', path, name: x.name, units: x.units, ticks: x.ticks }))
@@ -86,15 +90,16 @@ export function changesOf(before, after, path = [], ids = []) {
     const old = before.find((x) => x.id === item.id)
     if (!old) found.push({ key: key('add', item), kind: 'add', path, name: item.name })
     else if (old.name !== item.name) found.push({ key: key('rename', item), kind: 'rename', path, name: old.name, to: item.name, units: old.units })
+    if (item.pick) found.push({ key: key('contractor', item), kind: 'contractor', path, name: item.name, to: item.pick })
     found.push(...changesOf(old?.items ?? [], item.items, [...path, item.name], [...ids, item.id]))
   }
   if (reordered(before, after)) found.push({ key: keyOf('order', ids), kind: 'order', path })
   return found
 }
 
-/** The changes in one line, for History and the undo. */
-export const wordsOf = (changes) =>
+/** The changes in one line, for History and the undo. contractors: only needed when one was chosen. */
+export const wordsOf = (changes, contractors = []) =>
   changes.map(({ kind, path, name, to }) => {
     const item = [...path, ...(name ? [name] : [])].join(' › ')
-    return { add: `added ${item}`, rename: `renamed ${item} to ${to}`, remove: `deleted ${item}`, order: `new order ${item ? 'in ' + item : 'of works'}` }[kind]
+    return { add: `added ${item}`, rename: `renamed ${item} to ${to}`, remove: `deleted ${item}`, contractor: `contractor of ${item}: ${kind === 'contractor' && namesOf(to, contractors) || 'none'}`, order: `new order ${item ? 'in ' + item : 'of works'}` }[kind]
   }).join(', ')

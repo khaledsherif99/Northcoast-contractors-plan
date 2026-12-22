@@ -1,3 +1,4 @@
+import { sameIds } from './contractors.js'
 import { same } from './everywhere.js'
 import { keyOf, reordered, ticksOf } from './master.js'
 import { hasIr, subsOf } from './progress.js'
@@ -35,17 +36,22 @@ function ownIn(works) {
 /**
  * What a changed master plan comes to in the chosen units. Nothing is written here.
  * targets: a Set of 'project/unit'. choices: {key of a note: true} where the answer is to change those units too.
- * Returns {hits, notes, trades, works, removed, ticks, opens}:
+ * Returns {hits, notes, trades, works, removed, moves, defaults, finished, ticks, opens}:
  *   hits    key of a change > {places, ticks}
- *   notes   units that differ: {key, kind, path, names, places}. own, missing and order are questions; the others only tell
- *   trades  {projectId, trade, name, order, remove}; trade is null for a new one
- *   works   {projectId, unitId, tradeName, work, step, order, subs, done}; work is null for a new one
+ *   notes   units that differ: {key, kind, path, names, places}. own, missing, order and contractor are questions; the others only tell
+ *   trades  {projectId, trade, name, order, remove, contractorIds}; trade is null for a new one
+ *   works   {projectId, unitId, tradeName, work, step, order, subs, done, contractorIds}; work is null for a new one
+ *           contractorIds, in both, only when they change
+ *   moves   [{key, name, from, to, places}]: who is replaced by whom, and where
+ *   defaults [{key, name, project, from, to}]: projects whose own default changes
+ *   finished how many finished steps keep another contractor
  *   removed {projectId, work}
  */
 export function planMaster({ before, after, data: { projects, units, trades, works }, targets, choices = {} }) {
   const hits = new Map()
   const notes = new Map()
-  const out = { trades: [], works: [], removed: [] }
+  const out = { trades: [], works: [], removed: [], defaults: [], finished: 0 }
+  const moves = new Map()
 
   const hit = (kind, ids, place, ticks = 0) => {
     const key = keyOf(kind, ids)
@@ -238,6 +244,46 @@ export function planMaster({ before, after, data: { projects, units, trades, wor
       if (!trade || name !== trade.name || order !== trade.order) out.trades.push({ projectId: p, trade, name, order })
     trades[p].filter(empty).forEach((trade) => out.trades.push({ projectId: p, trade, remove: true }))
 
+    // contractors: what is not finished moves, what is finished keeps its own as history
+    const nameNow = (t) => renamed.get(t.id) ?? t.name
+    for (const x of out.works.filter((x) => x.projectId === p && !x.work)) {
+      const ids = trades[p].find((t) => nameNow(t) === x.tradeName)?.contractorIds
+      if (ids?.length) x.contractorIds = ids
+    }
+    for (const item of after.filter((n) => n.pick)) {
+      const trade = tradeOf(before.find((o) => o.id === item.id)?.name ?? item.name)
+      const name = trade ? nameNow(trade) : item.name
+      const was = trade?.contractorIds ?? []
+      const key = keyOf('contractor', [item.id])
+      for (const u of chosen) {
+        const planned = out.works.filter((x) => x.projectId === p && x.unitId === u.id && x.tradeName === name)
+        const others = docsOf(trade, u.id).filter((w) => !gone.has(w) && !planned.some((x) => x.work === w))
+          .map((work) => ({ projectId: p, unitId: u.id, tradeName: name, work, step: work.step, order: work.order, subs: subsOf(work), done: work.done }))
+        const other = [...planned, ...others].filter((x) => !x.work || !sameIds(x.work.contractorIds, item.pick))
+        const open = other.filter((x) => !x.done)
+        out.finished += other.filter((x) => x.done && x.work.contractorIds.length).length
+        const theirs = open.filter((x) => x.work?.contractorIds.length && !sameIds(x.work.contractorIds, was))
+        const at = inside({ ids: [], path: [], place: placeOf(u) }, item)
+        const all = !theirs.length || note('contractor', at, theirs.flatMap((x) => x.work.contractorIds))
+        for (const x of all ? open : open.filter((x) => !theirs.includes(x))) {
+          const from = x.work?.contractorIds ?? []
+          const id = [key, ...from].join('\n')
+          if (!moves.has(id)) moves.set(id, { key: id, name: item.name, from, to: item.pick, places: new Set() })
+          moves.get(id).places.add(at.place)
+          hit('contractor', [item.id], at.place)
+          x.contractorIds = item.pick
+          if (x.work && !planned.includes(x)) out.works.push(x)
+        }
+      }
+      // the default of the project changes only when no unit with this work was left out
+      if (sameIds(was, item.pick) || units[p].some((u) => !targets.has(placeOf(u)) && docsOf(trade, u.id).length)) continue
+      let entry = out.trades.find((t) => t.projectId === p && (trade ? t.trade === trade : same(t.name, item.name)))
+      if (entry?.remove || (!entry && !trade)) continue
+      if (!entry) out.trades.push((entry = { projectId: p, trade, name: trade.name, order: trade.order }))
+      entry.contractorIds = item.pick
+      out.defaults.push({ key, name: item.name, project: p, from: was, to: item.pick })
+    }
+
     // the inspection boxes belong to these two names
     for (const w of works[p]) {
       const t = trades[p].find((x) => x.id === w.tradeId)
@@ -249,6 +295,7 @@ export function planMaster({ before, after, data: { projects, units, trades, wor
   return {
     ...out,
     hits,
+    moves: [...moves.values()].map((m) => ({ ...m, places: [...m.places] })),
     notes: [...notes.values()].map((n) => ({ ...n, names: [...n.names], places: [...n.places] })),
     ticks: [...hits.values()].reduce((sum, h) => sum + h.ticks, 0),
     // ticked before, and open because something was added inside

@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useData, useRun } from '../data/contexts.js'
+import { alive } from '../logic/contractors.js'
 
 /** Keeps what is being typed until it is saved, so live updates never overwrite it. Closing the popup also saves. */
 function useDraft(value, save) {
@@ -58,8 +59,8 @@ export function ContractorInput({ ids, contractors, onChange, onNew }) {
   const [at, setAt] = useState(-1) // the option chosen with the arrow keys
   const people = ids.map((c) => contractors.find((x) => x.id === c)).filter(Boolean)
   const find = text.trim()
-  const options = contractors.filter((c) => !ids.includes(c.id) && c.name.toLowerCase().includes(find.toLowerCase())).map((c) => ({ id: c.id, text: c.name }))
-  const known = contractors.find((c) => same(c.name, find))
+  const options = alive(contractors).filter((c) => !ids.includes(c.id) && c.name.toLowerCase().includes(find.toLowerCase())).map((c) => ({ id: c.id, text: c.name }))
+  const known = alive(contractors).find((c) => same(c.name, find))
   if (find && !known) options.push({ id: null, text: `+ Add “${find}” as a new contractor` })
   const shown = open && options.length > 0
   const reset = () => {

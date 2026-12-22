@@ -1,3 +1,27 @@
+/** A deleted contractor stays in the list, so finished steps still show the name. These can be chosen. */
+export const alive = (contractors) => contractors.filter((c) => !c.deleted)
+export const namesOf = (ids, contractors) => ids.map((id) => contractors.find((c) => c.id === id)?.name).filter(Boolean).join(' & ')
+export const sameIds = (a = [], b = []) => a.length === b.length && a.every((id) => b.includes(id))
+export const replaced = (ids, id, next) => [...new Set(ids.flatMap((x) => (x === id ? next : [x])))]
+
+/** Whether a work in one unit is not as the master plan says. trade.contractorIds is the default of the project; without one nothing differs. */
+export const differs = (steps, trade) => !!trade?.contractorIds?.length && steps.some((s) => !s.done && !sameIds(s.contractorIds, trade.contractorIds))
+
+/** The default of one master work in each project that has it: [{project, ids}]. id: its name in small letters, as in masterOf. */
+export const defaultsOf = (id, { projects, trades }) =>
+  projects.flatMap((p) => trades[p.id].filter((t) => t.name.trim().toLowerCase() === id).map((t) => ({ project: p.name, ids: t.contractorIds ?? [] })))
+
+/** Where a contractor is used: [{key, project, trade, units, steps, finished, isDefault}]. units and steps: only what is not finished. */
+export const usesOf = (id, { projects, trades, units, works }) =>
+  projects.flatMap((p) => trades[p.id].map((t) => {
+    const mine = works[p.id].filter((w) => w.tradeId === t.id && w.contractorIds.includes(id))
+    const open = mine.filter((w) => !w.done)
+    return {
+      key: p.id + '/' + t.id, project: p.name, trade: t.name, units: units[p.id].filter((u) => open.some((w) => w.unitId === u.id)).map((u) => u.label),
+      steps: open.length, finished: mine.length - open.length, isDefault: t.contractorIds?.includes(id) ?? false,
+    }
+  })).filter((x) => x.steps || x.finished || x.isDefault)
+
 const byName = (a, b) => a.name.localeCompare(b.name)
 
 export function mainContractor(rows, contractors) {

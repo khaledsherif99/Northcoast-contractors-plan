@@ -1,3 +1,4 @@
+import { sameIds } from './contractors.js'
 import { subsOf } from './progress.js'
 
 export const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase()
@@ -55,7 +56,7 @@ export function planUndo(works, items) {
     const asAdded = work.step === item.step && added.every((s) => !s.done && s.name === item.subs[s.id])
     const onlyOurs = !work.done && !work.irSubmitted && !work.irApproved && subs.length === added.length
     const untouched = {
-      new: () => onlyOurs && !work.contractorIds.length && !work.start && !work.deadline && !work.note,
+      new: () => onlyOurs && sameIds(work.contractorIds, item.contractorIds) && !work.start && !work.deadline && !work.note,
       // it becomes a work without steps again, so it must be the only step; its contractor and dates stay
       split: () => onlyOurs && !works.some((w) => w.id !== work.id && w.unitId === work.unitId && w.tradeId === work.tradeId),
       step: () => !work.irApproved,

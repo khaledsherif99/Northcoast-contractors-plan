@@ -1,3 +1,4 @@
+import { sameIds } from './contractors.js'
 import { same } from './everywhere.js'
 
 /** What a work holds, without who changed it last. */
@@ -65,6 +66,7 @@ export function planMasterUndo(items, { units, trades, works }) {
     } else {
       const change = {}
       if (was.order !== now.order && trade.order === now.order) change.order = was.order
+      if (!sameIds(was.contractorIds, now.contractorIds) && sameIds(trade.contractorIds, now.contractorIds)) change.contractorIds = was.contractorIds ?? []
       if (was.name !== now.name && trade.name !== was.name) {
         // the name may be taken by one that is itself going back to another name
         const taken = trades[p].some((t) => t.id !== id && same(t.name, was.name) && !items.trades.some((x) => x.p === p && x.id === t.id && x.now && !same(x.was?.name ?? '', was.name)))

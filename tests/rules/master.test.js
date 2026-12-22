@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { collection, doc, getDoc, getDocs, setDoc, updateDoc, writeBatch } from 'firebase/firestore'
 import { makeActions } from '../../src/data/actions.js'
-import { addItem, changesOf, masterOf, moveItem, removeItem, renameItem, wordsOf } from '../../src/logic/master.js'
+import { addItem, changesOf, masterOf, moveItem, pickContractor, removeItem, renameItem, wordsOf } from '../../src/logic/master.js'
 import { planMaster } from '../../src/logic/masterPlan.js'
 import { subsOf, withSubs } from '../../src/logic/progress.js'
 import { dbFor, people, seed, startEnv } from './env.js'
@@ -37,6 +37,7 @@ async function open() {
   const load = async () => {
     await Promise.all(commits.map((c) => c.promise))
     state.projects = await list('projects')
+    state.contractors = await list('contractors')
     for (const part of ['units', 'trades', 'works']) state[part] = { p1: await list('projects/p1/' + part), p2: await list('projects/p2/' + part) }
     for (const p of ['p1', 'p2']) {
       state.works[p] = state.works[p].map(withSubs)
@@ -62,7 +63,7 @@ async function open() {
     return result
   }
   const work = (id, p = 'p1') => state.works[p].find((w) => w.id === id)
-  return { db, state, commits, all, apply, undo, work, load }
+  return { db, state, actions, commits, all, apply, undo, work, load }
 }
 const EVERY = ['p1/u1', 'p1/u2', 'p1/u3', 'p2/u1']
 const el = ['electric']
@@ -160,3 +161,38 @@ test('more changes than one write can hold still all go through', async () => {
   await s.undo(items)
   expect(s.all()).toEqual(start)
 }, 30_000)
+
+test('a contractor for every unit: finished steps stay, the default is saved, and Undo puts both back', async () => {
+  const s = await open()
+  await setDoc(doc(s.db, 'contractors/c2'), { name: 'Bob' })
+  await s.load()
+  const start = s.all()
+  const items = await s.apply((m) => pickContractor(m, 'electric', ['c2']), EVERY, true)
+  expect(s.work('u1a')).toMatchObject({ contractorIds: ['c2'], subDone: ['s'], deadline: '2026-12-30', postponed: 2 })
+  expect(s.work('u1b')).toMatchObject({ contractorIds: [], done: true })
+  expect(s.state.trades.p1.find((t) => t.id === 'el')).toMatchObject({ name: 'Electric', weight: 4, contractorIds: ['c2'] })
+  await updateDoc(doc(s.db, 'projects/p1/works/u3a'), { note: 'seen' })
+  await s.load()
+  expect(await s.undo(items)).toMatchObject({ units: 2, kept: 1 })
+  expect(s.work('u1a')).toEqual(expect.objectContaining({ contractorIds: ['c1'] }))
+  expect(s.work('u3a').contractorIds).toEqual(['c2'])
+  expect(s.state.trades.p1.find((t) => t.id === 'el').contractorIds).toEqual([])
+  expect(s.all().trades.p2).toEqual(start.trades.p2)
+})
+test('deleting a contractor hands over what is open, keeps the name for what is finished, and undo never brings it back', async () => {
+  const s = await open()
+  await setDoc(doc(s.db, 'contractors/c2'), { name: 'Bob' })
+  await setDoc(doc(s.db, 'gmails/c1'), { kind: 'contractor', gmail: 'a@gmail.com' })
+  await updateDoc(doc(s.db, 'projects/p1/works/u1b'), { contractorIds: ['c1'] })
+  await s.load()
+  const items = await s.apply((m) => pickContractor(m, 'electric', ['c2']), ['p1/u1'], true)
+  s.actions.removeContractor(s.state.contractors.find((c) => c.id === 'c1'), 'c2')
+  await s.load()
+  expect(s.work('u2a').contractorIds).toEqual(['c2'])
+  expect(s.work('u1b').contractorIds).toEqual(['c1'])
+  expect(s.state.contractors.find((c) => c.id === 'c1')).toMatchObject({ name: 'Ann', deleted: true })
+  expect((await getDoc(doc(s.db, 'gmails/c1'))).exists()).toBe(false)
+  await s.undo(items)
+  expect(s.work('u1a').contractorIds).toEqual([])
+  await expect(s.apply((m) => pickContractor(m, 'electric', ['c1']), EVERY, true)).rejects.toThrow('deleted')
+})

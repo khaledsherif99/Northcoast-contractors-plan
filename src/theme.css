@@ -300,3 +300,10 @@ fieldset.blk.tl{padding:14px 16px}details.blk{display:block}
 .mstc details{flex:1 1 200px;min-width:0}.mstc summary{min-height:44px;align-content:center;font-weight:600}.mstc ul{margin:0;padding-inline-start:20px;max-height:35vh;overflow:auto;overflow-wrap:anywhere}
 .apm ul{margin:0;padding-inline-start:20px;overflow-wrap:anywhere}.apm .ban{margin:0}.apm legend{color:var(--fg);font-size:14px}.apm fieldset .hint{overflow-wrap:anywhere}.apm .chips{margin-top:4px}
 .mst .lbl{overflow-wrap:anywhere}
+
+.ced{border:0;background:none;color:var(--ac)}.ewc{display:flex;align-items:center;gap:8px;padding:0 6px 4px 14px}.ewc .sub{flex:1;min-width:0;overflow-wrap:anywhere}.ewc b{color:var(--fg);font-weight:500}
+.cpk{display:grid;gap:8px;margin:0 8px 12px;padding:10px;border:1px solid var(--ln);border-radius:12px;background:var(--sf);animation:vin .16s both}.cpk .q{width:100%;font-size:16px;min-height:44px}
+.cpl{max-height:264px;overflow:auto;overscroll-behavior:contain}.cpl button{display:grid;align-content:center;width:100%;min-height:44px;padding:4px 12px;border:0;border-radius:8px;background:none;text-align:start;overflow-wrap:anywhere}.cpl button:hover,.cpl button[aria-pressed=true]{background:var(--sf2)}.cpl button[aria-pressed=true]{color:var(--ac);font-weight:500}.cpl small{color:var(--mu);font-weight:400}
+.cpf{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}.cpf .lk,.cdf .lk{min-height:44px;font-size:13px}.cpf .send{min-height:44px}.cpn{display:grid;gap:10px}
+.cdf{display:flex;flex-wrap:wrap;align-items:center;gap:0 10px;padding:0 8px 4px 18px}.cph .n{display:grid;padding:6px 0;overflow-wrap:anywhere}.cph .sub{font-weight:400}.cpm{justify-self:start;align-self:flex-start}.cpu{display:block}.big:disabled{opacity:.45;cursor:default}
+.cmv{overflow-wrap:anywhere;font-size:14px}

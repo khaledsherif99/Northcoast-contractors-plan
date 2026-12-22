@@ -1,19 +1,45 @@
 import { useState } from 'react'
 import { useData, useRun, useToast } from '../data/contexts.js'
 import { createUndo } from '../data/undo.js'
-import { addItem, changesOf, masterOf, moveItem, removeItem, renameItem } from '../logic/master.js'
+import { defaultsOf, namesOf, sameIds } from '../logic/contractors.js'
+import { addItem, changesOf, masterOf, moveItem, pickContractor, removeItem, renameItem } from '../logic/master.js'
 import { planMasterUndo } from '../logic/masterUndo.js'
 import ApplyMaster, { Change, count } from '../popups/ApplyMaster.jsx'
 import { Line } from '../popups/EditSteps.jsx'
+import { useOpen } from '../popups/open.js'
 import ConfirmButton from '../ui/ConfirmButton.jsx'
+import ContractorPick from '../ui/ContractorPick.jsx'
 import { AddRow } from '../ui/fields.jsx'
-import { Chevron } from '../ui/icons.jsx'
+import { Chevron, Pencil } from '../ui/icons.jsx'
 
 /** Where a name is used, only when that is not everywhere its parent is. */
 function Where({ item, parent }) {
   if (!item.units) return <p className="hint">New</p>
   if (item.units === parent.units || !parent.units) return null
   return <p className="hint">Only in {item.units} of {count(parent.units, 'unit')} with <bdi>{parent.name}</bdi></p>
+}
+
+/** The contractor of a work: the waiting choice, or the default of each project. */
+function Contractor({ item, onPick }) {
+  const data = useData()
+  const [open, setOpen] = useState(false)
+  const all = defaultsOf(item.id, data)
+  const one = all.length > 0 && all.every((d) => sameIds(d.ids, all[0].ids)) // the same in every project
+  const who = (ids) => namesOf(ids, data.contractors) || 'none'
+  const pick = (ids) => {
+    onPick(one && sameIds(ids, all[0].ids) ? undefined : ids)
+    setOpen(false)
+  }
+  return (
+    <>
+      <div className="ewc">
+        <span className="sub">Contractor: {item.pick ? <b><bdi>{who(item.pick)}</bdi>, waiting</b> : one || !all.length ? <b dir="auto">{all[0]?.ids.length ? who(all[0].ids) : 'no default yet'}</b>
+          : all.map((d, i) => <span key={i}>{i > 0 && ' · '}<bdi>{d.project}</bdi>: <b><bdi>{who(d.ids)}</bdi></b></span>)}</span>
+        <button className="ib ced" type="button" aria-label={'Change contractor of ' + item.name} aria-expanded={open} onClick={() => setOpen(!open)}><Pencil /></button>
+      </div>
+      {open && <ContractorPick label={'Contractor of ' + item.name} ids={item.pick ?? (one ? all[0].ids : [])} onPick={pick} />}
+    </>
+  )
 }
 
 /** The last Apply from this device, to take back. */
@@ -46,6 +72,7 @@ export default function MasterPlan({ draft, onDraft }) {
   const data = useData()
   const run = useRun()
   const [open, setOpen] = useState(null) // one work at a time
+  const openPopup = useOpen()
   const [choosing, setChoosing] = useState(false)
   const toast = useToast()
   const undo = createUndo(localStorage, data.member.id, 'master')
@@ -78,6 +105,7 @@ export default function MasterPlan({ draft, onDraft }) {
         <h1>Master Plan</h1>
       </div>
       <p className="hint">Every work, step and sub-step, each name once. Changes wait here until you apply them.</p>
+      <button className="chip cpm" type="button" onClick={() => openPopup('contractors')}>Manage contractors</button>
       {applied[0] && !draft && <LastApplied key={applied[0].at} last={applied[0]} onDone={forget} />}
       <section className="blk">
         <h2 className="sec">Works</h2>
@@ -88,6 +116,7 @@ export default function MasterPlan({ draft, onDraft }) {
               <span className="sub">{work.units ? `${work.projects.join(', ')} · ${count(work.units, 'unit')}` : 'New'}</span>
               <Chevron />
             </button>
+            <Contractor item={work} onPick={(ids) => edit(pickContractor, work.id, ids)} />
             {open === work.id && (
               <div className="ewb">
                 <div className="fl eds"><span>Name of the work</span>{line('Work name', [], items, i)}</div>

@@ -22,12 +22,12 @@ const words = { by: text, name: text, text, at: time }
 const FIELDS = {
   roles: { name: text, order: number, rules: (x) => isObject(x) && Object.values(x).every(flag) },
   members: { uid: text, name: text, role: text, active: flag },
-  contractors: { name: text },
+  contractors: { name: text, scope: optional(text), deleted: optional(flag) },
   gmails: { kind: (x) => x === 'person' || x === 'contractor', gmail: text },
   projects: { name: text, description: text, unitWord: text, people: texts, planWidth: positive, planHeight: positive },
   images: { data: text },
   units: { label: text, title: text, building: text, mock: flag, pm: texts, sup: texts, rect: (r) => isObject(r) && [r.x, r.y, r.w, r.h].every(number) },
-  trades: { name: text, order: number, weight: (x) => number(x) && x >= 0 },
+  trades: { name: text, order: number, weight: (x) => number(x) && x >= 0, contractorIds: optional(texts) },
   works: {
     unitId: text, tradeId: text, step: text, order: number, contractorIds: texts, done: flag, start: optional(day), deadline: day,
     postponed: (x) => number(x) && x >= 0, note: text, irSubmitted: optional(flag), irApproved: optional(flag),

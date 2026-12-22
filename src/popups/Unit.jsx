@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { useData } from '../data/contexts.js'
+import { useData, useRun } from '../data/contexts.js'
+import { differs, namesOf, sameIds } from '../logic/contractors.js'
 import { todayIso } from '../logic/dates.js'
 import { buildRows, percentOf, PROBLEM, unitProgress } from '../logic/progress.js'
 import ConfirmButton from '../ui/ConfirmButton.jsx'
-import { Chevron } from '../ui/icons.jsx'
+import ContractorPick from '../ui/ContractorPick.jsx'
+import { Chevron, Pencil } from '../ui/icons.jsx'
 import Popup from '../ui/Popup.jsx'
 import { DueTag, PostponedTag } from '../ui/Tags.jsx'
 import Tick from '../ui/Tick.jsx'
@@ -36,9 +38,23 @@ function useMoved(unitId, rows) {
   return moved
 }
 
+/** Who has the work now. When nobody has: who did the finished steps. */
+const currentOf = (row) => {
+  const now = [...new Set(row.steps.filter((s) => !s.done).flatMap((s) => s.contractorIds))]
+  return now.length ? now : row.contractorIds
+}
+
+/** The contractor of every step that is not finished, when it is the same one. */
+const common = (row) => {
+  const open = row.steps.filter((s) => !s.done)
+  return open.length && open.every((s) => sameIds(s.contractorIds, open[0].contractorIds)) ? open[0].contractorIds : []
+}
+
 export default function Unit({ projectId, unitId, onClose }) {
   const { projects, units, works, trades, contractors, actions, can, useComments } = useData()
   const [inner, setInner] = useState(null) // {name: 'work'|'team'|'notes'|'edit', tradeId, blocked}
+  const [picking, setPicking] = useState(null) // the work whose contractor is being chosen
+  const run = useRun()
   const p = projectId
   const comments = useComments(p, unitId) ?? []
   const project = projects.find((x) => x.id === p)
@@ -70,7 +86,11 @@ export default function Unit({ projectId, unitId, onClose }) {
         return list.length > 0 && (
           <div className={'grp ' + look} key={title}>
             <h3>{title} <span>{list.length}</span></h3>
-            {list.map((r) => (
+            {list.map((r) => {
+              const trade = trades[p].find((t) => t.id === r.tradeId)
+              const assign = can.may('assign', p)
+              const setContractor = (ids) => run(() => actions.setWorkContractors(p, r, ids)) && setPicking(null)
+              return (
               <div className={'item' + (r.done ? ' dn' : '') + (moved.includes(r.tradeId) ? ' moved' : '')} key={r.tradeId}>
                 <div className="rr">
                   {can.may('tick', p) ? <Tick name={r.name} done={r.done} share={r.share} onClick={() => tick(r)} /> : <span className="gap" />}
@@ -78,7 +98,7 @@ export default function Unit({ projectId, unitId, onClose }) {
                     <span className="n" dir="auto">{r.name}</span>
                     <span className="sm">
                       {can.may('seeContractors') && r.contractorIds.length > 0 && (
-                        <span dir="auto">{contractors.filter((c) => r.contractorIds.includes(c.id)).map((c) => c.name).join(' & ')}</span>
+                        <span dir="auto">{namesOf(currentOf(r), contractors)}</span>
                       )}
                       {/* only what needs attention; the rest is in the popup of the work */}
                       <DueTag left={r.daysLeft} />
@@ -86,10 +106,24 @@ export default function Unit({ projectId, unitId, onClose }) {
                       {on(r.tradeId).length > 0 && <span className="tag nt">{on(r.tradeId).length} comment{on(r.tradeId).length > 1 && 's'}</span>}
                     </span>
                   </button>
+                  {assign && <button className="ib ced" type="button" aria-label={'Change contractor of ' + r.name} aria-expanded={picking === r.tradeId} onClick={() => setPicking(picking === r.tradeId ? null : r.tradeId)}><Pencil /></button>}
                   <span className="chev"><Chevron /></span>
                 </div>
+                {can.may('seeContractors') && differs(r.steps, trade) && (
+                  <div className="cdf">
+                    <span className="tag amb">Not as master</span><span className="sub">Master: <bdi>{namesOf(trade.contractorIds, contractors)}</bdi></span>
+                    {assign && <button className="lk" type="button" aria-label={`Reset ${r.name} to master`} onClick={() => setContractor(trade.contractorIds)}>Reset</button>}
+                  </div>
+                )}
+                {assign && picking === r.tradeId && (r.done ? <p className="hint cdf">Every step is finished, so it keeps its contractor.</p> : (
+                  <>
+                    {r.steps.some((s) => s.done) && <p className="hint cdf">Finished steps keep their contractor.</p>}
+                    <ContractorPick label={'Contractor of ' + r.name} ids={common(r)} onPick={setContractor} />
+                  </>
+                ))}
               </div>
-            ))}
+              )
+            })}
           </div>
         )
       })}

@@ -8,13 +8,13 @@ function Card({ group, gmail, onUnit }) {
   const run = useRun()
   const [editing, setEditing] = useState(false)
   const { contractor, pending, total, jobs } = group
-  const rename = can.may('contractorList')
+  const rename = can.may('contractorList') && !contractor.deleted
   return (
     <article className={'ccard' + (pending ? '' : ' dn')} aria-label={contractor.name}>
       <h3>
         <span className="cap" dir="auto">{contractor.name}</span>
-        <small>{pending ? `${pending} of ${total} left` : `all ${total} done`}</small>
-        {(rename || can.admin) && <button className="lk" type="button" aria-label={(editing ? 'Close ' : 'Edit ') + contractor.name} aria-expanded={editing} onClick={() => setEditing(!editing)}>{editing ? 'Close' : 'Edit'}</button>}
+        <small>{pending ? `${pending} of ${total} left` : `all ${total} done`}{contractor.deleted && ', deleted'}</small>
+        {(rename || (can.admin && !contractor.deleted)) && <button className="lk" type="button" aria-label={(editing ? 'Close ' : 'Edit ') + contractor.name} aria-expanded={editing} onClick={() => setEditing(!editing)}>{editing ? 'Close' : 'Edit'}</button>}
       </h3>
       {editing && (
         <div className="cedit">

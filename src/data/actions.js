@@ -2,6 +2,7 @@ import {
   arrayRemove, arrayUnion, collection, deleteDoc, deleteField, doc, getDocsFromServer, increment, runTransaction, serverTimestamp, setDoc, writeBatch,
 } from 'firebase/firestore'
 import { RULES } from '../logic/access.js'
+import { alive, replaced, sameIds } from '../logic/contractors.js'
 import { todayIso } from '../logic/dates.js'
 import { MAX_SUBS, moved, named, planEverywhere, planUndo, same } from '../logic/everywhere.js'
 import { STAGES, stagesOf } from '../logic/invoices.js'
@@ -58,8 +59,8 @@ export function makeActions({ db, member, data, onCommit }) {
   const inside = (p, part, id) => (id ? at('projects', p, part, id) : doc(collection(db, 'projects', p, part)))
   const author = () => ({ by: member.id, name: member.name, at: serverTimestamp() })
   const stamp = () => ({ updatedBy: member.id, updatedAt: serverTimestamp() })
-  const newWork = (unitId, tradeId, step, order) => ({
-    unitId, tradeId, step, order, contractorIds: [], done: false, start: null, deadline: null, postponed: 0, note: '', ...stamp(),
+  const newWork = (unitId, tradeId, step, order, contractorIds = []) => ({
+    unitId, tradeId, step, order, contractorIds, done: false, start: null, deadline: null, postponed: 0, note: '', ...stamp(),
   })
 
   function save(projectId, text, fill) {
@@ -97,6 +98,11 @@ export function makeActions({ db, member, data, onCommit }) {
   // each one is its own field, so two people adding at the same time keep both
   const asFields = (subs) => Object.fromEntries(Object.entries(subs).map(([id, sub]) => ['subs.' + id, sub]))
   const nextSub = (w) => Math.max(-1, ...subsOf(w).map((s) => s.order)) + 1
+  // firestore.rules lets only an admin create a step that already has a contractor
+  const defaultOf = (p, tradeId) => (member.role === 'admin' && tradesOf(p).find((t) => t.id === tradeId)?.contractorIds) || []
+  const added = new Map() // contractors of this session: the list may not show them yet
+  const contractorNames = (ids) => ids.map((id) => data().contractors.find((c) => c.id === id)?.name ?? added.get(id)).filter(Boolean).join(' & ') || 'none'
+  const isDeleted = (id) => (data().contractors ?? []).some((c) => c.id === id && c.deleted)
   const free = (name, list) => {
     if (list.some((x) => same(x.name, name))) throw new Error('This name is already used')
     return name
@@ -123,8 +129,15 @@ export function makeActions({ db, member, data, onCommit }) {
       saveWork(p, w, `deadline of ${where(p, w)}: ${deadline ?? 'none'}`, { deadline, ...(later && { postponed: increment(1) }), ...(!deadline && { postponed: 0 }) })
     },
     setContractors(p, w, contractorIds) {
-      const names = contractorIds.map((id) => data().contractors.find((c) => c.id === id)?.name).filter(Boolean)
-      saveWork(p, w, `contractor of ${where(p, w)}: ${names.join(' & ') || 'none'}`, { contractorIds })
+      saveWork(p, w, `contractor of ${where(p, w)}: ${contractorNames(contractorIds)}`, { contractorIds })
+    },
+    /** One contractor for a whole work in one unit. Finished steps keep theirs, as history. */
+    setWorkContractors(p, row, contractorIds) {
+      const open = row.steps.filter((s) => !s.done)
+      if (!open.length) throw new Error('Every step is finished, so the contractor stays')
+      const list = open.filter((s) => !sameIds(s.contractorIds, contractorIds))
+      if (list.length) save(p, `contractor of ${row.name} · ${unitName(p, list[0].unitId)}: ${contractorNames(contractorIds)}`, (b) =>
+        list.forEach((s) => b.update(inside(p, 'works', s.id), { contractorIds, ...stamp() })))
     },
     clearDates(p, works) {
       const units = new Set(works.map((w) => w.unitId))
@@ -141,7 +154,7 @@ export function makeActions({ db, member, data, onCommit }) {
       save(p, `added work: ${trade?.name ?? name} · ${unit.title}`, (b) => {
         const ref = inside(p, 'trades', trade?.id)
         if (!trade) b.set(ref, { name, weight: 1, order: Math.max(-1, ...tradesOf(p).map((t) => t.order)) + 1 })
-        b.set(inside(p, 'works'), newWork(unit.id, ref.id, '', 0))
+        b.set(inside(p, 'works'), newWork(unit.id, ref.id, '', 0, defaultOf(p, ref.id)))
       })
     },
     addSteps(p, unit, row, texts) {
@@ -151,7 +164,7 @@ export function makeActions({ db, member, data, onCommit }) {
       save(p, `added steps to ${row.name} · ${unit.title}: ${names.join(', ')}`, (b) =>
         names.forEach((step, i) => {
           if (!row.hasSteps && i === 0) b.update(inside(p, 'works', row.steps[0].id), { step, done: false, ...stamp() })
-          else b.set(inside(p, 'works'), newWork(unit.id, row.tradeId, step, start + i))
+          else b.set(inside(p, 'works'), newWork(unit.id, row.tradeId, step, start + i, defaultOf(p, row.tradeId)))
         }))
     },
     renameStep(p, w, text) {
@@ -199,14 +212,15 @@ export function makeActions({ db, member, data, onCommit }) {
       if (!plan.length) throw new Error('Nothing to add: it is already there')
       plan.forEach((c) => c.work && newSubs(c.work, c.names))
       const items = []
+      const contractorIds = defaultOf(p, trade.id)
       saveAll(p, `added to every ${trade.name}: ${step}${names.length ? ' (' + names.join(', ') + ')' : ''}`, plan, (b, c) => {
         const ref = inside(p, 'works', c.work?.id)
         const subs = subMap(p, c.names, c.work ? nextSub(c.work) : 0)
         items.push({
           id: ref.id, kind: !c.work ? 'new' : c.step ? 'split' : 'step', step: c.step ?? c.work.step, done: c.work?.done ?? false,
-          subs: Object.fromEntries(Object.entries(subs).map(([id, sub]) => [id, sub.name])),
+          subs: Object.fromEntries(Object.entries(subs).map(([id, sub]) => [id, sub.name])), ...(!c.work && { contractorIds }),
         })
-        if (!c.work) return b.set(ref, { ...newWork(c.unitId, trade.id, step, c.order), ...(names.length && { subs }) })
+        if (!c.work) return b.set(ref, { ...newWork(c.unitId, trade.id, step, c.order, contractorIds), ...(names.length && { subs }) })
         b.update(ref, { ...(c.step && { step: c.step }), ...asFields(subs), done: false, ...stamp() })
       })
       return items
@@ -230,29 +244,31 @@ export function makeActions({ db, member, data, onCommit }) {
     /** Writes what planMaster worked out. Returns what undoMaster needs. */
     applyMaster(plan, label) {
       if (plan.works.some((w) => w.subs.length > MAX_SUBS)) throw new Error(`A step can have ${MAX_SUBS} sub-steps at most`)
+      if ([...plan.trades, ...plan.works].some((x) => x.contractorIds?.some(isDeleted))) throw new Error('This contractor was deleted. Choose another one')
       const items = { trades: [], works: [] }
       const writes = []
-      for (const { projectId: p, trade, name, order, remove } of plan.trades) {
+      for (const { projectId: p, trade, name, order, remove, contractorIds } of plan.trades) {
         const ref = inside(p, 'trades', trade?.id)
-        const now = remove ? null : { name, weight: trade?.weight ?? 1, order }
-        items.trades.push({ p, id: ref.id, was: trade ? { name: trade.name, weight: trade.weight, order: trade.order } : null, now })
-        writes.push((b) => (remove ? b.delete(ref) : trade ? b.update(ref, { name, order }) : b.set(ref, now)))
+        const contractors = (ids) => ids && { contractorIds: ids }
+        const now = remove ? null : { name, weight: trade?.weight ?? 1, order, ...contractors(contractorIds ?? trade?.contractorIds) }
+        items.trades.push({ p, id: ref.id, was: trade ? { name: trade.name, weight: trade.weight, order: trade.order, ...contractors(trade.contractorIds) } : null, now })
+        writes.push((b) => (remove ? b.delete(ref) : trade ? b.update(ref, { name, order, ...contractors(contractorIds) }) : b.set(ref, now)))
       }
       const tradeId = (p, name) => (items.trades.find((t) => t.p === p && t.now && same(t.now.name, name)) ?? tradesOf(p).find((t) => same(t.name, name))).id
-      for (const { projectId: p, unitId, tradeName, work, step, order, subs, done } of plan.works) {
+      for (const { projectId: p, unitId, tradeName, work, step, order, subs, done, contractorIds } of plan.works) {
         const ref = inside(p, 'works', work?.id)
         const list = subs.map((s) => ({ ...s, id: s.id ?? inside(p, 'works').id }))
         if (!work) {
-          const { updatedBy, updatedAt, ...now } = newWork(unitId, tradeId(p, tradeName), step, order)
+          const { updatedBy, updatedAt, ...now } = newWork(unitId, tradeId(p, tradeName), step, order, contractorIds)
           if (list.length) now.subs = Object.fromEntries(list.map((s) => [s.id, { name: s.name, order: s.order }]))
           items.works.push({ p, id: ref.id, was: null, now })
           writes.push((b) => b.set(ref, { ...now, updatedBy, updatedAt }))
           continue
         }
         const was = stateOf(work)
-        const now = { ...was, step, order, done }
+        const now = { ...was, step, order, done, ...(contractorIds && { contractorIds }) }
         // only what differs, so a tick made elsewhere at the same time stays
-        const change = { ...(step !== work.step && { step }), ...(order !== work.order && { order }), ...(done !== work.done && { done }) }
+        const change = { ...(step !== work.step && { step }), ...(order !== work.order && { order }), ...(done !== work.done && { done }), ...(contractorIds && { contractorIds }) }
         if (!step) { // its last step was deleted, as in removeStep
           Object.assign(change, work.subs && { subs: deleteField(), subDone: deleteField() }, (work.irSubmitted || work.irApproved) && { irSubmitted: false, irApproved: false })
           Object.assign(now, { subs: undefined, subDone: undefined, irSubmitted: false, irApproved: false })
@@ -294,12 +310,14 @@ export function makeActions({ db, member, data, onCommit }) {
       const plan = planMasterUndo(items, data())
       const writes = plan.trades.map(({ p, id, set, remove, change }) => (b) => {
         const ref = inside(p, 'trades', id)
+        if (change?.contractorIds) change.contractorIds = change.contractorIds.filter((c) => !isDeleted(c))
         return remove ? b.delete(ref) : set ? b.set(ref, set) : b.update(ref, change)
       })
       for (const { p, id, was, now } of plan.works) {
         const ref = inside(p, 'works', id)
         // only what Apply can change: a colleague's change still on its way to this device is not overwritten
-        const change = was && Object.fromEntries(['step', 'order', 'done', 'subs', 'subDone', 'irSubmitted', 'irApproved'].filter((k) => JSON.stringify(was[k]) !== JSON.stringify(now?.[k])).map((k) => [k, was[k] ?? deleteField()]))
+        const change = was && Object.fromEntries(['step', 'order', 'done', 'contractorIds', 'subs', 'subDone', 'irSubmitted', 'irApproved'].filter((k) => JSON.stringify(was[k]) !== JSON.stringify(now?.[k])).map((k) => [k, was[k] ?? deleteField()]))
+        if (change?.contractorIds) change.contractorIds = change.contractorIds.filter((c) => !isDeleted(c))
         writes.push((b) => (!was ? b.delete(ref) : now ? b.update(ref, { ...change, ...stamp() }) : b.set(ref, { ...was, ...stamp() })))
       }
       if (writes.length) saveMaster(items, `undid Master Plan: ${label}`, writes)
@@ -365,14 +383,31 @@ export function makeActions({ db, member, data, onCommit }) {
       save(null, `changed the calendar address of ${name}`, (b) => (gmail ? b.set(at('gmails', id), { kind, gmail }) : b.delete(at('gmails', id))))
     },
 
-    addContractor(text) {
-      const name = free(named(text), data().contractors)
+    addContractor(text, scopeText = '') {
+      const name = free(named(text), alive(data().contractors))
+      const scope = scopeText.trim()
       const ref = doc(collection(db, 'contractors'))
-      save(null, `added contractor ${name}`, (b) => b.set(ref, { name }))
+      save(null, `added contractor ${name}`, (b) => b.set(ref, { name, ...(scope && { scope }) }))
+      added.set(ref.id, name)
       return ref.id
     },
+    setScope: (contractor, text) =>
+      save(null, `scope of work of ${contractor.name}: ${text.trim() || 'none'}`, (b) => b.update(at('contractors', contractor.id), { scope: text.trim() })),
+    /** Hides a contractor and gives the unfinished works and the defaults to nextId, or to nobody. Admins only: it writes in every project. */
+    removeContractor(contractor, nextId) {
+      const { id, name } = contractor
+      if (nextId && isDeleted(nextId)) throw new Error('This contractor was deleted. Choose another one')
+      const next = nextId ? [nextId] : []
+      const writes = data().projects.flatMap(({ id: p }) => [
+        ...worksOf(p).filter((w) => !w.done && w.contractorIds.includes(id)).map((w) => (b) => b.update(inside(p, 'works', w.id), { contractorIds: replaced(w.contractorIds, id, next), ...stamp() })),
+        ...tradesOf(p).filter((t) => t.contractorIds?.includes(id)).map((t) => (b) => b.update(inside(p, 'trades', t.id), { contractorIds: replaced(t.contractorIds, id, next) })),
+      ])
+      // the document stays: finished steps show its name. Without an address its calendar closes
+      writes.push((b) => b.update(at('contractors', id), { deleted: true }), (b) => b.delete(at('gmails', id)))
+      saveAll(null, `deleted contractor ${name}, works now with: ${contractorNames(next)}`, writes, (b, write) => write(b))
+    },
     renameContractor(contractor, text) {
-      const name = free(named(text), data().contractors.filter((c) => c.id !== contractor.id))
+      const name = free(named(text), alive(data().contractors).filter((c) => c.id !== contractor.id))
       save(null, `renamed contractor ${contractor.name} to ${name}`, (b) => b.update(at('contractors', contractor.id), { name }))
     },
     addTeamName: (p, unit, field, text) => {

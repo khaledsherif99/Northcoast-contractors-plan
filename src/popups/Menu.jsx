@@ -49,6 +49,7 @@ export default function Menu({ section, projectId, onClose }) {
           {can.admin && <button className="mi phone" type="button" aria-label="Master Plan" onClick={() => { navigate('master'); onClose() }}>Master Plan<span>Works and steps of every unit</span></button>}
           {can.admin && item('People', 'people', 'Accounts and their projects', 'mi phone')}
           {can.admin && item('Roles and access', 'access', 'Who sees and does what')}
+          {can.may('contractorList') && item('Contractors', 'contractors', 'Names and scope of work')}
           {can.may('history') && item('History', 'history', 'Who changed what', can.admin ? 'mi phone' : 'mi')}
           {can.may('addProjects') && item('+ Add project', 'newProject')}
           </div>

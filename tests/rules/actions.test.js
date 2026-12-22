@@ -448,3 +448,18 @@ describe('sub-steps', () => {
     expect(subsOf(at('u3'))).toEqual([])
   })
 })
+
+test('a manager gives a whole work to a new contractor; the finished step keeps its own', async () => {
+  const s = await open()
+  s.actions.addSteps('p1', s.unit, s.row(), ['First fix', 'Final fix'])
+  await s.settle()
+  s.actions.setDone('p1', s.state.works.p1.find((w) => w.step === 'First fix'), true)
+  await s.settle()
+  const id = s.actions.addContractor('Zed', ' Tiles ')
+  s.actions.setWorkContractors('p1', s.row(), [id])
+  await s.settle()
+  expect(s.state.contractors.find((c) => c.id === id)).toMatchObject({ name: 'Zed', scope: 'Tiles' })
+  expect(s.state.works.p1.find((w) => w.step === 'First fix').contractorIds).toEqual(['c1'])
+  expect(s.state.works.p1.find((w) => w.step === 'Final fix').contractorIds).toEqual([id])
+  expect((await getDoc(doc(s.db, s.commits.at(-1).checkPath))).data().text).toContain('Zed')
+})

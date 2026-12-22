@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useData, useRun, useToast } from '../data/contexts.js'
 import { daysLeft, started, startsIn, todayIso } from '../logic/dates.js'
+import { namesOf } from '../logic/contractors.js'
 import { hasIr, stepShare, subsOf } from '../logic/progress.js'
 import { AddRow, ContractorInput, DateInput, SavedInput } from '../ui/fields.jsx'
 import { Chevron } from '../ui/icons.jsx'
@@ -9,8 +10,6 @@ import { DueTag, PostponedTag, StartTag } from '../ui/Tags.jsx'
 import Tick from '../ui/Tick.jsx'
 import Comments from './Comments.jsx'
 import EditSteps from './EditSteps.jsx'
-
-const namesOf = (work, contractors) => work.contractorIds.map((id) => contractors.find((c) => c.id === id)?.name).filter(Boolean).join(' & ')
 
 function Fields({ projectId, work }) {
   const { contractors, actions, can } = useData()
@@ -30,7 +29,7 @@ function Fields({ projectId, work }) {
       {assign && <ContractorInput ids={work.contractorIds} contractors={contractors} onNew={addNew} onChange={(ids) => actions.setContractors(p, work, ids)} />}
       {((!assign && can.may('seeContractors')) || !dates) && (
         <dl className="facts">
-          {!assign && can.may('seeContractors') && <><dt>Contractor</dt><dd dir="auto">{namesOf(work, contractors) || 'Not assigned yet'}</dd></>}
+          {!assign && can.may('seeContractors') && <><dt>Contractor</dt><dd dir="auto">{namesOf(work.contractorIds, contractors) || 'Not assigned yet'}</dd></>}
           {!dates && <><dt>Start</dt><dd>{work.start ?? '—'}</dd><dt>Deadline</dt><dd>{work.deadline ?? '—'}</dd></>}
         </dl>
       )}
@@ -76,7 +75,7 @@ function Step({ projectId, work, tradeName }) {
   const { contractors, actions, can } = useData()
   const run = useRun()
   const [open, setOpen] = useState(false)
-  const names = namesOf(work, contractors)
+  const names = namesOf(work.contractorIds, contractors)
   const subs = subsOf(work)
   const mayTick = can.may('tick', projectId)
   // with sub-steps, their ticks finish it
