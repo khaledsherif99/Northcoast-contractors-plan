@@ -9,6 +9,7 @@ import ConfirmButton from './ui/ConfirmButton.jsx'
 import Crash from './ui/Crash.jsx'
 import Home from './screens/Home.jsx'
 import Invoices from './screens/Invoices.jsx'
+import MasterPlan from './screens/MasterPlan.jsx'
 import Project from './screens/Project.jsx'
 import Vo from './screens/Vo.jsx'
 import SignIn from './screens/SignIn.jsx'
@@ -21,6 +22,8 @@ export function Main() {
   const { projects, can } = useData()
   const { projectId, tab } = useRoute()
   const [popup, setPopup] = useState(null)
+  const [draft, setDraft] = useState(null) // of the master plan; here, so that looking at another screen does not lose it
+  const master = projectId === 'master' && can.admin
   const [, setDay] = useState(todayIso)
   useEffect(() => { // a new day draws the screen again, so days left stay right
     const timer = setInterval(() => setDay(todayIso()), 60_000)
@@ -33,8 +36,9 @@ export function Main() {
   const current = projects.find((p) => p.id === projectId)?.id
   return (
     <OpenContext value={open}>
-      <NavBar projectId={current} />
-      {!current ? <Home />
+      <NavBar projectId={current} master={master} />
+      {master ? <MasterPlan draft={draft} onDraft={setDraft} />
+        : !current ? <Home />
         : tab === 'invoices' && can.may('seeInvoices', projectId) ? <Invoices key={projectId} projectId={projectId} />
           : tab === 'vo' && can.may('seeVo', projectId) ? <Vo key={projectId} projectId={projectId} />
           : <Project key={projectId} projectId={projectId} tab={tab} />}

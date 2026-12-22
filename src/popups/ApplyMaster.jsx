@@ -1,0 +1,142 @@
+import { useState } from 'react'
+import { useData, useRun, useToast } from '../data/contexts.js'
+import { changesOf, wordsOf } from '../logic/master.js'
+import { planMaster } from '../logic/masterPlan.js'
+import ConfirmButton from '../ui/ConfirmButton.jsx'
+import Popup from '../ui/Popup.jsx'
+
+export const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
+export const Path = ({ names }) => names.map((name, i) => <span key={i}>{i > 0 && ' › '}<bdi>{name}</bdi></span>)
+
+/** One change in words. where: {units, ticks} it reaches; without it, all that have it. */
+export function Change({ change: { kind, path, name, to, units, ticks }, where }) {
+  const all = <b><Path names={name ? [...path, name] : path} /></b>
+  const at = where ?? { units, ticks }
+  const reach = where ? (at.units ? ` in ${count(at.units, 'unit')}` : ': nothing to change in these units') : ''
+  if (kind === 'add') return <li>Add {all}{reach}</li>
+  if (kind === 'rename') return <li>Rename {all} to <b><bdi>{to}</bdi></b>{where ? reach : `, used in ${count(units, 'unit')}`}</li>
+  if (kind === 'remove') return <li className="err">Delete {all}{where && !at.units ? reach : `, used in ${count(at.units, 'unit')} with ${count(at.ticks, 'tick')}`}</li>
+  return <li>New order {path.length ? <>in {all}</> : 'of the works'}{reach}</li>
+}
+
+const Names = ({ names }) => names.map((n, i) => <span key={i}>{i > 0 && ', '}<b><bdi>{n}</bdi></b></span>)
+
+// [text, answer that leaves the units alone, answer that changes them too]
+const ASK = {
+  own: (n) => [<>Deleting <b><Path names={n.path} /></b> also reaches something most units do not have: <Names names={n.names} />.</>, 'Keep it', 'Delete it too'],
+  missing: (n) => [<>These units do not have <b><Path names={n.path} /></b>, so there is no place for <Names names={n.names} />.</>, 'Leave these units as they are', 'Add it there too'],
+  order: (n) => [<>These units have their own order {n.path.length ? <>in <b><Path names={n.path} /></b></> : 'of works'}.</>, 'Keep their order', 'Use the new order'],
+}
+const TELL = {
+  taken: (n) => <>The name <b><Path names={n.path} /></b> is already used here, so nothing is renamed.</>,
+  approved: (n) => <><b><Path names={n.path} /></b> has an approved IR here, so <Names names={n.names} /> is not added.</>,
+  outside: (n) => <>You did not choose these units, but <b><Path names={n.path} /></b> gets its new name here too: the name of a work is shared by its whole project.</>,
+  ir: () => <>The IR boxes will disappear here. They show only on a step called First fix in a work that starts with Electric.</>,
+}
+
+/** Chooses the units for the waiting changes, shows exactly what happens there, and applies it. onApplied: receives what the undo needs. */
+export default function ApplyMaster({ draft, onApplied, onClose }) {
+  const data = useData()
+  const { projects, units, actions } = data
+  const run = useRun()
+  const toast = useToast()
+  const [targets, setTargets] = useState(() => new Set())
+  const [choices, setChoices] = useState({})
+  const placesOf = (p) => units[p.id].map((u) => p.id + '/' + u.id)
+  const every = projects.flatMap(placesOf)
+  const chosen = every.filter((x) => targets.has(x)) // a unit may be deleted meanwhile
+  const switchAll = (places, on) => setTargets((old) => new Set(on ? [...old, ...places] : [...old].filter((x) => !places.includes(x))))
+  const All = (label, places) => {
+    const n = places.filter((x) => targets.has(x)).length
+    return (
+      <label className="prow pick">
+        <input type="checkbox" checked={n > 0 && n === places.length} ref={(el) => { if (el) el.indeterminate = n > 0 && n < places.length }} onChange={(e) => switchAll(places, e.target.checked)} />
+        <span dir="auto">{label}</span><small>{n} of {places.length}</small>
+      </label>
+    )
+  }
+  const titles = new Map(projects.flatMap((p) => units[p.id].map((u) => [p.id + '/' + u.id, { project: p.name, label: u.label }])))
+  const where = (places) =>
+    projects.map((p) => [p.name, places.filter((x) => x.startsWith(p.id + '/')).map((x) => titles.get(x).label)]).filter(([, list]) => list.length)
+      .map(([name, list]) => `${name}: ${list.join(', ')}`).join(' · ')
+
+  const plan = chosen.length ? planMaster({ ...draft, data, targets: new Set(chosen), choices }) : null
+  const asked = plan?.notes.filter((n) => ASK[n.kind]) ?? []
+  const changes = changesOf(draft.before, draft.after)
+  const reached = new Set([...(plan?.hits.values() ?? [])].flatMap((h) => [...h.places])).size
+  const deletes = plan ? changes.filter((c) => c.kind === 'remove' && plan.hits.has(c.key)) : []
+  const deletedIn = new Set(deletes.flatMap((c) => [...plan.hits.get(c.key).places])).size
+  const apply = () =>
+    run(() => {
+      const label = `${wordsOf(changes.filter((c) => plan.hits.has(c.key)))} (${count(reached, 'unit')})`
+      onApplied({ label, items: actions.applyMaster(plan, label) })
+      toast(`Applied to ${count(reached, 'unit')}`)
+      onClose()
+    })
+  const told = plan?.notes.filter((n) => TELL[n.kind]) ?? []
+  return (
+    <Popup title="Where should this go?" subtitle={count(changes.length, 'change')} onClose={onClose} wide>
+      <div className="form apm">
+        <section className="blk">
+          <h3 className="sec">Units</h3>
+          {All('Every unit in the app', every)}
+          {projects.map((p) => (
+            <div key={p.id} role="group" aria-label={p.name}>
+              {All(`All of ${p.name}`, placesOf(p))}
+              <div className="chips wrap">
+                {units[p.id].map((u) => {
+                  const place = p.id + '/' + u.id
+                  return <button className="chip" type="button" key={u.id} aria-pressed={targets.has(place)} onClick={() => switchAll([place], !targets.has(place))}>{u.label}</button>
+                })}
+              </div>
+            </div>
+          ))}
+        </section>
+        {!plan ? <p className="hint">Choose units to see what will change there.</p> : (
+          <>
+            {asked.length > 0 && (
+              <section className="blk">
+                <h3 className="sec">These units differ. What should happen?</h3>
+                {asked.map((n) => {
+                  const [text, keep, change] = ASK[n.kind](n)
+                  return (
+                    <fieldset className="tl" key={n.key}>
+                      <legend>{text}</legend>
+                      <p className="hint" dir="auto">{where(n.places)}</p>
+                      {[[false, keep], [true, change]].map(([value, label]) => (
+                        <label className="prow pick" key={label}>
+                          <input type="radio" name={n.key} checked={(choices[n.key] === true) === value} onChange={() => setChoices({ ...choices, [n.key]: value })} />
+                          <span>{label}</span>
+                        </label>
+                      ))}
+                    </fieldset>
+                  )
+                })}
+              </section>
+            )}
+            <section className="blk" aria-label="What will change">
+              <h3 className="sec">What will change</h3>
+              <ul>
+                {changes.map((c) => {
+                  const hit = plan.hits.get(c.key)
+                  return <Change key={c.key} change={c} where={{ units: hit?.places.size ?? 0, ticks: hit?.ticks ?? 0 }} />
+                })}
+              </ul>
+              {plan.ticks > 0 && <p className="ban r"><b>{count(plan.ticks, 'tick')} will be lost.</b></p>}
+              {plan.opens > 0 && <p className="ban">{count(plan.opens, 'finished step')} will open again, because something new is added there.</p>}
+              {told.map((n) => (
+                <div className="ban" key={n.key}>{TELL[n.kind](n)}<div className="sub" dir="auto">{where(n.places)}</div></div>
+              ))}
+              <p className="hint">Everything else stays: ticks, dates, contractors and comments.</p>
+            </section>
+          </>
+        )}
+        {reached > 0 && (
+          <ConfirmButton key={JSON.stringify([chosen, choices, plan.ticks])} className={'big' + (deletes.length ? ' danger' : '')} label={`Apply to ${count(reached, 'unit')}`}
+            confirmLabel={deletes.length ? `Tap again to delete in ${count(deletedIn, 'unit')}, with ${count(plan.ticks, 'tick')}` : `Tap again to apply to ${count(reached, 'unit')}`} onConfirm={apply} />
+        )}
+        <p className="hint">Nothing is saved until you apply. You can undo it afterwards.</p>
+      </div>
+    </Popup>
+  )
+}

@@ -8,7 +8,7 @@ export const Remove = ({ name, onConfirm }) => (
 )
 
 /** One name with everything that can be done to it. */
-function Line({ label, name, first, last, onRename, onMove, onRemove }) {
+export function Line({ label, name, first, last, onRename, onMove, onRemove }) {
   return (
     <div className="addrow">
       <SavedInput aria-label={label} maxLength={100} value={name} onSave={onRename} />

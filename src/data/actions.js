@@ -3,8 +3,9 @@ import {
 } from 'firebase/firestore'
 import { RULES } from '../logic/access.js'
 import { todayIso } from '../logic/dates.js'
-import { planEverywhere, planUndo, same } from '../logic/everywhere.js'
+import { MAX_SUBS, moved, named, planEverywhere, planUndo, same } from '../logic/everywhere.js'
 import { STAGES, stagesOf } from '../logic/invoices.js'
+import { planMasterUndo, stateOf } from '../logic/masterUndo.js'
 import { subsOf } from '../logic/progress.js'
 import { VO_CHECKS } from '../logic/vo.js'
 import { whileOnline } from './online.js'
@@ -19,13 +20,7 @@ export const PARTS = ['images', 'units', 'trades', 'works', 'comments', 'invoice
 export const EMAIL = /^[^\s@/]+@[^\s@/]+\.[^\s@/]+$/ // no slash: the email is the document's name
 const CHUNK = 450 // Firestore allows 500 writes in one batch; one of ours is the history entry
 const chunks = (list) => Array.from({ length: Math.ceil(list.length / CHUNK) }, (_, i) => list.slice(i * CHUNK, (i + 1) * CHUNK))
-const named = (text) => {
-  const name = text.trim()
-  if (!name) throw new Error('Type a name first')
-  return name
-}
 
-const MAX_SUBS = 50 // firestore.rules has the same limit
 /** The names of new sub-steps, checked against those already there. */
 const newSubs = (work, texts) => {
   const names = texts.map(named)
@@ -36,14 +31,6 @@ const newSubs = (work, texts) => {
 }
 const notApproved = (work) => {
   if (work.irApproved) throw new Error('Take back the IR approval first')
-}
-/** The list with one item moved up (-1) or down (1), or null when it cannot. */
-const moved = (list, id, by) => {
-  const from = list.findIndex((x) => x.id === id)
-  if (from < 0 || !list[from + by]) return null
-  const next = list.filter((x) => x.id !== id)
-  next.splice(from + by, 0, list[from])
-  return next
 }
 
 const checkInvoice = ({ code, name }, others) => {
@@ -84,6 +71,12 @@ export function makeActions({ db, member, data, onCommit }) {
   }
   const saveAll = (projectId, text, list, fill) => chunks(list).forEach((part) => save(projectId, text, (b) => part.forEach((x) => fill(b, x))))
   const saveWork = (p, work, text, change) => save(p, text, (b) => b.update(inside(p, 'works', work.id), { ...change, ...stamp() }))
+
+  // shortcut: over 450 writes go in several parts, and one part can be refused alone; make it one when a server does the writing
+  const saveMaster = ({ trades, works }, text, writes) => {
+    const projects = new Set([...trades, ...works].map((x) => x.p))
+    saveAll(projects.size === 1 ? [...projects][0] : null, text, writes, (b, write) => write(b))
+  }
 
   // For access itself: fails without a connection instead of waiting to be sent later
   const saveNow = (text, fill) =>
@@ -233,6 +226,84 @@ export function makeActions({ db, member, data, onCommit }) {
       const again = undo.filter(({ item, rest }) => item.done && !rest.length)
       if (mayTick) saveAll(p, `marked done again after undoing: ${label}`, again, (b, { work }) => b.update(inside(p, 'works', work.id), { done: true, ...stamp() }))
       return { undone: undo.length, kept, open: mayTick ? 0 : again.length }
+    },
+    /** Writes what planMaster worked out. Returns what undoMaster needs. */
+    applyMaster(plan, label) {
+      if (plan.works.some((w) => w.subs.length > MAX_SUBS)) throw new Error(`A step can have ${MAX_SUBS} sub-steps at most`)
+      const items = { trades: [], works: [] }
+      const writes = []
+      for (const { projectId: p, trade, name, order, remove } of plan.trades) {
+        const ref = inside(p, 'trades', trade?.id)
+        const now = remove ? null : { name, weight: trade?.weight ?? 1, order }
+        items.trades.push({ p, id: ref.id, was: trade ? { name: trade.name, weight: trade.weight, order: trade.order } : null, now })
+        writes.push((b) => (remove ? b.delete(ref) : trade ? b.update(ref, { name, order }) : b.set(ref, now)))
+      }
+      const tradeId = (p, name) => (items.trades.find((t) => t.p === p && t.now && same(t.now.name, name)) ?? tradesOf(p).find((t) => same(t.name, name))).id
+      for (const { projectId: p, unitId, tradeName, work, step, order, subs, done } of plan.works) {
+        const ref = inside(p, 'works', work?.id)
+        const list = subs.map((s) => ({ ...s, id: s.id ?? inside(p, 'works').id }))
+        if (!work) {
+          const { updatedBy, updatedAt, ...now } = newWork(unitId, tradeId(p, tradeName), step, order)
+          if (list.length) now.subs = Object.fromEntries(list.map((s) => [s.id, { name: s.name, order: s.order }]))
+          items.works.push({ p, id: ref.id, was: null, now })
+          writes.push((b) => b.set(ref, { ...now, updatedBy, updatedAt }))
+          continue
+        }
+        const was = stateOf(work)
+        const now = { ...was, step, order, done }
+        // only what differs, so a tick made elsewhere at the same time stays
+        const change = { ...(step !== work.step && { step }), ...(order !== work.order && { order }), ...(done !== work.done && { done }) }
+        if (!step) { // its last step was deleted, as in removeStep
+          Object.assign(change, work.subs && { subs: deleteField(), subDone: deleteField() }, (work.irSubmitted || work.irApproved) && { irSubmitted: false, irApproved: false })
+          Object.assign(now, { subs: undefined, subDone: undefined, irSubmitted: false, irApproved: false })
+        } else {
+          now.subs = { ...work.subs }
+          const gone = subsOf(work).filter((s) => !list.some((x) => x.id === s.id)).map((s) => s.id)
+          for (const id of gone) {
+            change['subs.' + id] = deleteField()
+            delete now.subs[id]
+          }
+          if (gone.length) {
+            change.subDone = arrayRemove(...gone)
+            now.subDone = (work.subDone ?? []).filter((id) => !gone.includes(id))
+          }
+          for (const { id, name, order: at } of list) {
+            const old = work.subs?.[id]
+            if (!old) change['subs.' + id] = { name, order: at }
+            else {
+              if (old.name !== name) change[`subs.${id}.name`] = name
+              if (old.order !== at) change[`subs.${id}.order`] = at
+            }
+            now.subs[id] = { ...old, name, order: at }
+          }
+          if (Object.keys(change).some((k) => k.startsWith('sub'))) change.done = done
+        }
+        items.works.push({ p, id: work.id, was, now })
+        writes.push((b) => b.update(ref, { ...change, ...stamp() }))
+      }
+      for (const { projectId: p, work } of plan.removed) {
+        items.works.push({ p, id: work.id, was: stateOf(work), now: null })
+        writes.push((b) => b.delete(inside(p, 'works', work.id)))
+      }
+      if (!writes.length) throw new Error('Nothing to change in these units')
+      saveMaster(items, `Master Plan: ${label}`, writes)
+      return items
+    },
+    /** Takes back what applyMaster returned, except what someone changed since. */
+    undoMaster(items, label) {
+      const plan = planMasterUndo(items, data())
+      const writes = plan.trades.map(({ p, id, set, remove, change }) => (b) => {
+        const ref = inside(p, 'trades', id)
+        return remove ? b.delete(ref) : set ? b.set(ref, set) : b.update(ref, change)
+      })
+      for (const { p, id, was, now } of plan.works) {
+        const ref = inside(p, 'works', id)
+        // only what Apply can change: a colleague's change still on its way to this device is not overwritten
+        const change = was && Object.fromEntries(['step', 'order', 'done', 'subs', 'subDone', 'irSubmitted', 'irApproved'].filter((k) => JSON.stringify(was[k]) !== JSON.stringify(now?.[k])).map((k) => [k, was[k] ?? deleteField()]))
+        writes.push((b) => (!was ? b.delete(ref) : now ? b.update(ref, { ...change, ...stamp() }) : b.set(ref, { ...was, ...stamp() })))
+      }
+      if (writes.length) saveMaster(items, `undid Master Plan: ${label}`, writes)
+      return plan
     },
     removeStep(p, w) {
       const alone = !worksOf(p).some((x) => x.id !== w.id && x.unitId === w.unitId && x.tradeId === w.tradeId)

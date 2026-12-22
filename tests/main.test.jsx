@@ -20,7 +20,7 @@ test('a project deleted by someone else closes its screens instead of crashing',
 test('the top bar stays on every screen, and only admins see History and People', async () => {
   const links = () => within(screen.getByRole('navigation', { name: 'Main' })).getAllByRole('button').map((b) => b.textContent)
   const { user, rerender } = show(<Main />)
-  expect(links()).toEqual(['⌂ Home', '💬 Chat', 'History', 'People'])
+  expect(links()).toEqual(['⌂ Home', 'Master Plan', '💬 Chat', 'History', 'People'])
   await user.click(screen.getByRole('button', { name: '⌂ Home' }))
   expect(screen.getByRole('button', { name: '⌂ Home' })).toHaveAttribute('aria-current', 'page')
   expect(screen.getByText('Choose a project')).toBeVisible()

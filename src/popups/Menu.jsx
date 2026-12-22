@@ -3,6 +3,7 @@ import { useData, useRun, useSession, useToast } from '../data/contexts.js'
 import { inCalendar, toIcs } from '../logic/ics.js'
 import ConfirmButton from '../ui/ConfirmButton.jsx'
 import { download } from '../ui/download.js'
+import { navigate } from '../ui/history.js'
 import Popup from '../ui/Popup.jsx'
 import { useOpen } from './open.js'
 
@@ -45,6 +46,7 @@ export default function Menu({ section, projectId, onClose }) {
       {section === 'app' && (
         <>
           <div className="blk">
+          {can.admin && <button className="mi phone" type="button" aria-label="Master Plan" onClick={() => { navigate('master'); onClose() }}>Master Plan<span>Works and steps of every unit</span></button>}
           {can.admin && item('People', 'people', 'Accounts and their projects', 'mi phone')}
           {can.admin && item('Roles and access', 'access', 'Who sees and does what')}
           {can.may('history') && item('History', 'history', 'Who changed what', can.admin ? 'mi phone' : 'mi')}

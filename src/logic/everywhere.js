@@ -2,6 +2,23 @@ import { subsOf } from './progress.js'
 
 export const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase()
 
+export const named = (text) => {
+  const name = text.trim()
+  if (!name) throw new Error('Type a name first')
+  return name
+}
+
+export const MAX_SUBS = 50 // firestore.rules has the same limit
+
+/** The list with one item moved up (-1) or down (1), or null when it cannot. */
+export const moved = (list, id, by) => {
+  const from = list.findIndex((x) => x.id === id)
+  if (from < 0 || !list[from + by]) return null
+  const next = list.filter((x) => x.id !== id)
+  next.splice(from + by, 0, list[from])
+  return next
+}
+
 /**
  * What adding a step, with or without sub-steps, to one work in every unit comes to. One entry per unit that changes:
  * {unitId, work, step, names}: `work` is the document to change, null for a new step; `names` are the missing sub-steps.

@@ -293,3 +293,10 @@ fieldset.blk.tl{padding:14px 16px}details.blk{display:block}
 @media(max-width:480px){.eds .addrow:has(.mv) input{flex-basis:100%}.eds .mv:nth-child(2){margin-inline-start:auto}}
 .mv{width:44px;min-height:44px;border:1px solid var(--ln);border-radius:8px;background:none;color:var(--fg)}.mv:disabled{opacity:.35;cursor:default}
 .evw{display:grid;gap:12px}.evw textarea{width:100%;font-size:16px;padding:9px 10px;border-radius:8px;border:1px solid var(--ln);background:var(--sf);color:var(--fg);resize:vertical}.evw select{width:100%;font-size:16px}
+
+/* master plan */
+.mst .blk>.addrow{margin:0}.mst .ewh{flex-wrap:wrap;padding-block:8px;gap:2px 10px}.mst .ewh .n{overflow-wrap:anywhere}
+.mstc{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px 16px;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));border:1px solid var(--ln);border-radius:16px;box-shadow:none;z-index:5}
+.mstc details{flex:1 1 200px;min-width:0}.mstc summary{min-height:44px;align-content:center;font-weight:600}.mstc ul{margin:0;padding-inline-start:20px;max-height:35vh;overflow:auto;overflow-wrap:anywhere}
+.apm ul{margin:0;padding-inline-start:20px;overflow-wrap:anywhere}.apm .ban{margin:0}.apm legend{color:var(--fg);font-size:14px}.apm fieldset .hint{overflow-wrap:anywhere}.apm .chips{margin-top:4px}
+.mst .lbl{overflow-wrap:anywhere}
