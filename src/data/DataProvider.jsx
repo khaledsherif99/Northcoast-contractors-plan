@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { collection, doc, getDocFromServer, limit, onSnapshot, orderBy, query, waitForPendingWrites, where } from 'firebase/firestore'
 import { db } from './firebase.js'
+import { announce } from './announce.js'
 import { makeActions } from './actions.js'
 import { createOutbox, settleOutbox } from './outbox.js'
 import { DataContext, useData, useSession, useToast } from './contexts.js'
@@ -176,11 +177,14 @@ function Loaded({ member, roles, children }) {
         db,
         member,
         data: () => current.current,
-        onCommit({ checkPath, label, promise }) {
+        onCommit({ checkPath, label, promise, tell }) {
           outbox.add({ checkPath, label })
           settle()
           promise.then(
-            () => outbox.done(checkPath),
+            () => {
+              outbox.done(checkPath)
+              if (tell) announce(tell)
+            },
             () => {
               outbox.refuse({ checkPath, label })
               toast(`Not saved: ${label}`)

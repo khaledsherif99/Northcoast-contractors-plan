@@ -14,9 +14,9 @@ const fields = (data) => Object.fromEntries(Object.entries(data).map(([k, v]) =>
 
 /** A small Google: the database, the sender of notifications, and what Apps Script offers. */
 function google(db) {
-  const g = { db, sent: [], deleted: [], triggers: [], fail: null, logs: [] }
+  const g = { db, sent: [], deleted: [], triggers: [], fail: null, logs: [], asked: [], told: new Map() }
   const docsOf = (path) => Object.entries(db[path] ?? {}).map(([id, data]) => ({ name: `projects/x/databases/(default)/documents/${path}/${encodeURIComponent(id)}`, fields: fields(data) }))
-  function answer(method, address, body) {
+  function answer(method, address, body, bearer) {
     const url = new URL(address)
     if (url.host === 'fcm.googleapis.com') {
       if (db.gone?.includes(body.message.token)) return [404, { error: { details: [{ errorCode: 'UNREGISTERED' }] } }]
@@ -28,6 +28,12 @@ function google(db) {
     if (at.endsWith(':runQuery')) {
       const docs = docsOf(at.slice(0, -':runQuery'.length) + '/works').filter((d) => d.fields.deadline.stringValue > '')
       return [200, docs.length ? docs.map((document) => ({ document })) : [{ readTime: 'now' }]]
+    }
+    const [, list, id] = /^(.*)\/([^/]+)$/.exec(at) ?? []
+    if (!(at in db) && at.split('/').length % 2 === 0) {
+      if (bearer !== 't' && !(db.mayRead ?? []).includes(bearer)) return [403, { error: 'rules' }]
+      const found = docsOf(list).find((d) => d.name.endsWith('/' + encodeURIComponent(id)))
+      return found ? [200, found] : [404, { error: 'not there' }]
     }
     const from = Number(url.searchParams.get('pageToken') ?? 0)
     const docs = docsOf(at)
@@ -47,14 +53,18 @@ function google(db) {
         return t
       },
     },
+    LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
+    CacheService: { getScriptCache: () => ({ get: (k) => g.told.get(k) ?? null, put: (k, v) => g.told.set(k, v) }) },
+    ContentService: { createTextOutput: (text) => ({ text }) },
     UrlFetchApp: {
-      fetch(url, { method, payload }) {
-        const [code, data] = g.fail?.(url) ?? answer(method, url, payload && JSON.parse(payload))
+      fetch(url, { method, payload, headers }) {
+        g.asked.push(url)
+        const [code, data] = g.fail?.(url) ?? answer(method, url, payload && JSON.parse(payload), headers.Authorization.slice(7))
         return { getResponseCode: () => code, getContentText: () => JSON.stringify(data) }
       },
     },
   }
-  return Object.assign(g, new Function(...Object.keys(globals), SOURCE + '; return { daily, install, remove, statusOf }')(...Object.values(globals)))
+  return Object.assign(g, new Function(...Object.keys(globals), SOURCE + '; return { daily, doPost, install, remove, statusOf }')(...Object.values(globals)))
 }
 
 const work = (more) => ({ unitId: 'u1', done: false, start: null, deadline: null, ...more })
@@ -142,4 +152,70 @@ test('installed twice, it still runs once a day at 10 in Cairo; remove stops it'
   expect(g.triggers.map((t) => t.set)).toEqual([{ timeBased: undefined, everyDays: 1, atHour: 10, nearMinute: 0, inTimezone: 'Africa/Cairo' }])
   g.remove()
   expect(g.triggers).toEqual([])
+})
+
+describe('a new message', () => {
+  const now = () => new Date().toISOString()
+  const words = (more) => ({ by: 'mia@x.co', name: 'Mia', text: 'Is 1 ready?', at: now(), ...more })
+  const post = (path, idToken = 'mia') => g.doPost({ postData: { contents: JSON.stringify({ path, idToken }) } })
+  const to = () => g.sent.map((m) => m.token).sort()
+  beforeEach(() => {
+    g.db.mayRead = ['mia']
+    g.db.roles.manager.rules = { chat: true, seeComments: true }
+    g.db.members['ali@x.co'] = { role: 'manager', active: true }
+    g.db.devices['ali:1'] = { by: 'ali@x.co' }
+    g.db.chat = { m1: words() }
+    g.db['projects/p1/units'].u1.title = 'Unit 1'
+    g.db['projects/p1/trades'] = { t1: { name: 'Painting' } }
+    g.db['projects/p1/comments'] = { c1: words({ unitId: 'u1', tradeId: 't1' }), c2: words({ unitId: 'u1', tradeId: null }) }
+  })
+
+  test('chat goes to everyone who may read it, but not to who wrote it', () => {
+    post('chat/m1')
+    expect(to()).toEqual(['ali:1', 'boss:1'])
+    expect(g.sent[0].data).toEqual({ title: 'Mia in Team chat', body: 'Is 1 ready?', link: 'chat', tag: 'm1' })
+  })
+  test('a comment goes to who may see comments in that project, and says where it is', () => {
+    post('projects/p1/comments/c1')
+    expect(to()).toEqual(['boss:1']) // Ali is not in p1, and the role of all:1 does not see comments
+    expect(g.sent[0].data).toEqual({ title: 'Mia', body: 'Sea, Unit 1, Painting\nIs 1 ready?', link: 'p1/u1', tag: 'c1' })
+    g.db.projects.p1.people.push('ali@x.co')
+    g.db.roles.everywhere.rules.seeComments = true
+    post('projects/p1/comments/c2')
+    expect(to()).toEqual(['ali:1', 'all:1', 'boss:1', 'boss:1'])
+    expect(g.sent.at(-1).data.body).toBe('Sea, Unit 1\nIs 1 ready?')
+  })
+  test('nobody who was switched off', () => {
+    g.db.members['ali@x.co'].active = false
+    post('chat/m1')
+    expect(to()).toEqual(['boss:1'])
+  })
+  test('asked twice, it is sent once', () => {
+    post('chat/m1')
+    post('chat/m1')
+    expect(g.sent).toHaveLength(2)
+  })
+  test('nothing is sent for someone the rules refuse, an old message or one that is not there', () => {
+    post('chat/m1', 'stranger')
+    g.db.chat.old = words({ at: new Date(Date.now() - 11 * 60e3).toISOString() })
+    post('chat/old')
+    post('chat/none')
+    expect(g.sent).toEqual([])
+    post('chat/m1') // a refused try does not use it up
+    expect(g.sent).toHaveLength(2)
+  })
+  test('anything that is not a message is dropped before Google is asked', () => {
+    for (const path of ['', 'members/boss@x.co', 'projects/p1', 'projects/p1/works/late', 'chat/a/b', 'chat/']) post(path)
+    post('chat/m1', '')
+    g.doPost({ postData: { contents: 'hello' } })
+    g.doPost({ postData: { contents: 'null' } })
+    g.doPost({})
+    expect(g.asked).toEqual([])
+  })
+  test('a device that no longer exists is removed', () => {
+    g.db.gone = ['ali:1']
+    post('chat/m1')
+    expect(g.deleted).toEqual(['devices/ali:1'])
+    expect(to()).toEqual(['boss:1'])
+  })
 })

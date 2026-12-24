@@ -7,6 +7,8 @@ import { OpenContext } from './popups/open.js'
 import { todayIso } from './logic/dates.js'
 import ConfirmButton from './ui/ConfirmButton.jsx'
 import { useKeepDaily } from './ui/daily.jsx'
+import { useNotified } from './ui/notified.js'
+import { askUnit } from './ui/openUnit.js'
 import Crash from './ui/Crash.jsx'
 import Home from './screens/Home.jsx'
 import Invoices from './screens/Invoices.jsx'
@@ -14,7 +16,7 @@ import MasterPlan from './screens/MasterPlan.jsx'
 import Project from './screens/Project.jsx'
 import Vo from './screens/Vo.jsx'
 import SignIn from './screens/SignIn.jsx'
-import { useRoute } from './ui/history.js'
+import { navigate, useRoute } from './ui/history.js'
 import NavBar from './ui/NavBar.jsx'
 import Toasts from './ui/Toasts.jsx'
 import Update from './ui/Update.jsx'
@@ -32,6 +34,16 @@ export function Main() {
     return () => clearInterval(timer)
   }, [])
   const open = useCallback((name, props) => setPopup(name ? { name, props } : null), [])
+  const [taps, setTaps] = useState(0)
+  useNotified((link) => {
+    if (link === 'chat') return can.may('chat') && open('chat')
+    const [p, unit] = link.split('/')
+    if (!projects.some((x) => x.id === p)) return
+    open(null)
+    askUnit(unit)
+    navigate(p)
+    setTaps((n) => n + 1) // the project may be open already: it starts again, at this unit
+  })
   // someone else may delete the project while its popup is open; the delete popup itself must stay to report
   const gone = popup?.props?.projectId && popup.name !== 'deleteProject' && !projects.some((p) => p.id === popup.props.projectId)
   const Shown = popup && !gone && POPUPS[popup.name]
@@ -43,7 +55,7 @@ export function Main() {
         : !current ? <Home />
         : tab === 'invoices' && can.may('seeInvoices', projectId) ? <Invoices key={projectId} projectId={projectId} />
           : tab === 'vo' && can.may('seeVo', projectId) ? <Vo key={projectId} projectId={projectId} />
-          : <Project key={projectId} projectId={projectId} tab={tab} />}
+          : <Project key={projectId + '/' + taps} projectId={projectId} tab={tab} />}
       {Shown && <Shown key={popup.name + JSON.stringify(popup.props)} {...popup.props} onClose={() => open(null)} />}
     </OpenContext>
   )

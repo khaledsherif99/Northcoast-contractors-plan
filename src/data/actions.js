@@ -64,12 +64,13 @@ export function makeActions({ db, member, data, onCommit }) {
     unitId, tradeId, step, order, contractorIds, done: false, start: null, deadline: null, postponed: 0, note: '', ...stamp(),
   })
 
-  function save(projectId, text, fill) {
+  /** tell: the path of a message the others hear of at once */
+  function save(projectId, text, fill, tell) {
     const batch = writeBatch(db)
     fill(batch)
     const entry = doc(collection(db, 'log'))
     batch.set(entry, { projectId, text: text.slice(0, 500), ...author() })
-    onCommit({ checkPath: entry.path, label: text, promise: batch.commit() })
+    onCommit({ checkPath: entry.path, label: text, promise: batch.commit(), tell })
   }
   const saveAll = (projectId, text, list, fill) => chunks(list).forEach((part) => save(projectId, text, (b) => part.forEach((x) => fill(b, x))))
   const saveWork = (p, work, text, change) => save(p, text, (b) => b.update(inside(p, 'works', work.id), { ...change, ...stamp() }))
@@ -435,13 +436,15 @@ export function makeActions({ db, member, data, onCommit }) {
     removeTeamName: (p, unit, field, name) =>
       save(p, `removed ${field === 'pm' ? 'project manager' : 'supervisor'} ${name} · ${unit.title}`, (b) => b.update(inside(p, 'units', unit.id), { [field]: arrayRemove(name) })),
 
-    addComment: (p, { unitId, tradeId, text }) =>
-      save(p, `commented: ${text.slice(0, 60)} · ${unitName(p, unitId)}`, (b) => b.set(inside(p, 'comments'), { unitId, tradeId, text, ...author() })),
+    addComment(p, { unitId, tradeId, text }) {
+      const ref = inside(p, 'comments')
+      save(p, `commented: ${text.slice(0, 60)} · ${unitName(p, unitId)}`, (b) => b.set(ref, { unitId, tradeId, text, ...author() }), ref.path)
+    },
     deleteComment: (p, c) =>
       save(p, `deleted ${c.by === member.id ? 'a comment' : 'a comment by ' + c.name}: ${c.text.slice(0, 40)}`, (b) => b.delete(inside(p, 'comments', c.id))),
     sendChat(text) {
       const ref = doc(collection(db, 'chat'))
-      onCommit({ checkPath: ref.path, label: 'chat message: ' + text.slice(0, 60), promise: setDoc(ref, { text, ...author() }) })
+      onCommit({ checkPath: ref.path, label: 'chat message: ' + text.slice(0, 60), promise: setDoc(ref, { text, ...author() }), tell: ref.path })
     },
     deleteChat: (m) => onCommit({ checkPath: null, label: 'deleting a chat message', promise: deleteDoc(at('chat', m.id)) }),
 

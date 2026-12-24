@@ -31,8 +31,8 @@ afterEach(() => {
 })
 const MINE = { by: 'me@example.com', at: 'now' }
 const account = () => show(<Menu section="account" onClose={() => {}} />)
-const theSwitch = () => screen.getByRole('switch', { name: 'Daily notification' })
-const chip = () => screen.queryByRole('button', { name: 'Turn on daily notification' })
+const theSwitch = () => screen.getByRole('switch', { name: 'Notifications' })
+const chip = () => screen.queryByRole('button', { name: 'Turn on notifications' })
 
 test('switching it on saves this device under the person, switching it off removes it', async () => {
   browser('granted')
@@ -41,7 +41,7 @@ test('switching it on saves this device under the person, switching it off remov
   await user.click(theSwitch())
   await waitFor(() => expect(theSwitch()).toBeChecked())
   expect(fake.devices).toEqual({ 'devices/t1': MINE })
-  expect(toast).toHaveBeenCalledWith('You will get a notification every day at about 10:00')
+  expect(toast).toHaveBeenCalledWith('Notifications are on for this device')
   await user.click(theSwitch())
   await waitFor(() => expect(theSwitch()).not.toBeChecked())
   expect(fake.devices).toEqual({})
@@ -72,7 +72,7 @@ test('it stays off and says so when it could not be saved', async () => {
 test('a browser without notifications gets a sentence, not a button', () => {
   account()
   expect(screen.queryByRole('switch')).toBeNull()
-  expect(screen.getByText('This browser cannot show a daily notification.')).toBeVisible()
+  expect(screen.getByText('This browser cannot show notifications.')).toBeVisible()
   show(<Home />)
   expect(chip()).toBeNull()
 })
