@@ -3,6 +3,7 @@ import { expect, test, vi } from 'vitest'
 import { todayIso } from '../src/logic/dates.js'
 import Project from '../src/screens/Project.jsx'
 import WeekView from '../src/screens/WeekView.jsx'
+import { navigate } from '../src/ui/history.js'
 import { makeData, show } from './helpers.jsx'
 
 const day = (n) => todayIso(new Date(Date.now() + n * 864e5))
@@ -41,11 +42,12 @@ test('a supervisor sees no reset button', () => {
   show(<WeekView projectId="p" onUnit={() => {}} />, busy({ role: 'supervisor' }))
   expect(screen.queryByRole('button', { name: /Reset/ })).toBeNull()
 })
-test('the tab badge counts late and due soon, and an entry opens the unit on the plan', async () => {
+test('the tab badge counts late and due soon, and an entry opens the unit without leaving the list', async () => {
+  navigate('p', 'week')
   const { user } = show(<Project projectId="p" tab="week" />, busy())
   expect(screen.getByRole('button', { name: 'This week3' })).toBeVisible()
   expect(screen.getByRole('button', { name: '2 late, 1 due soon' })).toBeVisible()
   await user.click(screen.getByRole('button', { name: /^Painting/ }))
   expect(screen.getByRole('dialog', { name: 'Unit 2A' })).toBeVisible()
-  expect(location.hash).toBe('#/p/plan')
+  expect(location.hash).toBe('#/p/week')
 })

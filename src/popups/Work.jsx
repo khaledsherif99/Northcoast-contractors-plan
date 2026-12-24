@@ -6,6 +6,7 @@ import { hasIr, stepShare, subsOf } from '../logic/progress.js'
 import { AddRow, ContractorInput, DateInput, SavedInput } from '../ui/fields.jsx'
 import { Chevron } from '../ui/icons.jsx'
 import Popup from '../ui/Popup.jsx'
+import SlideNav from '../ui/SlideNav.jsx'
 import { DueTag, PostponedTag, StartTag } from '../ui/Tags.jsx'
 import Tick from '../ui/Tick.jsx'
 import Comments from './Comments.jsx'
@@ -94,7 +95,7 @@ function Step({ projectId, work, tradeName }) {
             <PostponedTag times={work.postponed} />
           </span>
         </button>
-        <span className="chev"><Chevron /></span>
+        <button className="chev" type="button" tabIndex={-1} aria-hidden="true" onClick={() => setOpen(!open)}><Chevron /></button>
       </div>
       {hasIr(tradeName, work.step) && <Ir projectId={projectId} work={work} />}
       {open && (
@@ -117,7 +118,18 @@ function Step({ projectId, work, tradeName }) {
   )
 }
 
-export default function Work({ projectId, unit, row, comments, blocked, onClose }) {
+/** list: the works to move between, as the unit shows them. The body starts anew for each work; the popup stays. */
+export default function Work({ list, onGo, onClose, ...rest }) {
+  const { row, unit } = rest
+  return (
+    <Popup title={row.name} subtitle={unit.title} onClose={onClose}>
+      {list.length > 1 && <SlideNav list={list} id={row.tradeId} word="work" onGo={onGo} />}
+      <Body key={row.tradeId} {...rest} />
+    </Popup>
+  )
+}
+
+function Body({ projectId, unit, row, comments, blocked }) {
   const { projects, trades, actions, can } = useData()
   const run = useRun()
   const may = (rule) => can.may(rule, projectId)
@@ -128,7 +140,6 @@ export default function Work({ projectId, unit, row, comments, blocked, onClose 
   const addSteps = (names) => run(() => actions.addSteps(projectId, unit, row, names))
   const addStep = <AddRow label="Add step" placeholder="Add your own step" onAdd={(name) => addSteps([name])} />
   return (
-    <Popup title={row.name} subtitle={unit.title} onClose={onClose}>
       <div className="form">
         {blocked && left.length > 0 && <p className="ban" role="status">Finish all steps first. Left: {left.join(', ')}</p>}
         <section className="blk">
@@ -167,6 +178,5 @@ export default function Work({ projectId, unit, row, comments, blocked, onClose 
         )}
         {['steps', 'subSteps', 'assign', 'dates', 'weights'].some(may) && <p className="hint">Changes save by themselves.</p>}
       </div>
-    </Popup>
   )
 }

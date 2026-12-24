@@ -1,8 +1,11 @@
 import { Fragment, useState } from 'react'
 import { useData, useRun } from '../data/contexts.js'
 import { HEAD_OFFICE, STAGES, stagesOf } from '../logic/invoices.js'
+import AddBox from '../ui/AddBox.jsx'
 import { AddedOn, Check, TableBox } from '../ui/CheckTable.jsx'
 import ConfirmButton from '../ui/ConfirmButton.jsx'
+import { navigate } from '../ui/history.js'
+import ProjectTabs from '../ui/ProjectTabs.jsx'
 import { SavedInput } from '../ui/fields.jsx'
 
 function Invoice({ projectId, invoice, list, mayEdit, editing, onEdit }) {
@@ -17,10 +20,10 @@ function Invoice({ projectId, invoice, list, mayEdit, editing, onEdit }) {
       <tr aria-label={code}>
         <th scope="row"><span className="tbct"><b dir="auto">{code}</b><span dir="auto">{name}</span></span></th>
         {STAGES.map(([id, text]) => (
-          <Check key={id} label={`${text} for ${code}`} checked={done[id]} day={invoice[id + 'On']} may={mayEdit} onChange={(v) => tick(id, v)} />
+          <Check key={id} text={text} label={`${text} for ${code}`} checked={done[id]} day={invoice[id + 'On']} may={mayEdit} onChange={(v) => tick(id, v)} />
         ))}
         <AddedOn day={invoice.addedOn} />
-        {mayEdit && <td><button className="lk" type="button" aria-expanded={editing} aria-label={(editing ? 'Close ' : 'Edit ') + code} onClick={onEdit}>{editing ? 'Close' : 'Edit'}</button></td>}
+        {mayEdit && <td className="tbe"><button className="lk" type="button" aria-expanded={editing} aria-label={(editing ? 'Close ' : 'Edit ') + code} onClick={onEdit}>{editing ? 'Close' : 'Edit'}</button></td>}
       </tr>
       {editing && (
         <tr className="edr">
@@ -49,8 +52,8 @@ function NewInvoice({ projectId, list }) {
   }
   return (
     <form className="panel invnew" onSubmit={submit}>
-      <label className="fl"><span>Code</span><input name="code" dir="auto" maxLength={60} autoComplete="off" /></label>
-      <label className="fl"><span>Name</span><input name="name" dir="auto" maxLength={200} autoComplete="off" /></label>
+      <label className="fl"><span>Code</span><input data-unsent name="code" dir="auto" maxLength={60} autoComplete="off" /></label>
+      <label className="fl"><span>Name</span><input data-unsent name="name" dir="auto" maxLength={200} autoComplete="off" /></label>
       <button className="send" type="submit">+ Add invoice</button>
     </form>
   )
@@ -67,9 +70,11 @@ export default function Invoices({ projectId }) {
         <div className="sub" dir="auto">{projects.find((p) => p.id === projectId).name}</div>
         <h1>Invoices</h1>
       </div>
+      <ProjectTabs projects={projects.filter((p) => can.may('seeInvoices', p.id))} id={projectId} onGo={(id) => navigate(id, 'invoices')} />
+      <div className="sld">
       {!list ? <p className="empty">Loading invoices…</p> : (
         <>
-          {mayEdit && <NewInvoice projectId={projectId} list={list} />}
+          {mayEdit && <AddBox label="+ New invoice"><NewInvoice projectId={projectId} list={list} /></AddBox>}
           {!list.length ? <p className="empty">No invoices yet.</p> : (
             <TableBox label="Invoices">
               <thead>
@@ -90,6 +95,7 @@ export default function Invoices({ projectId }) {
           )}
         </>
       )}
+      </div>
     </main>
   )
 }

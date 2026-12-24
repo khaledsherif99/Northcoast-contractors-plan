@@ -33,9 +33,8 @@ test('Home has Projects and Invoices, with the same projects and the count of ea
   expect(screen.getByRole('heading', { name: 'Invoices' })).toBeVisible()
   expect(location.hash).toBe('#/p/invoices')
 })
-test('without the rule Home is as before, and the address shows the plan', () => {
+test('without the rule Home has no invoices, and the address shows the plan', () => {
   show(<Home />, data({ role: 'manager' }))
-  expect(screen.queryByRole('heading', { name: 'Projects' })).toBeNull()
   expect(screen.queryByText('Invoices')).toBeNull()
   navigate('p', 'invoices')
   show(<Main />, data({ role: 'manager' }))
@@ -58,10 +57,10 @@ test('a table with a row for each invoice and a column for each stage', () => {
 })
 test('the day a stage was ticked is under its box, only while it is ticked', () => {
   show(<Invoices projectId="p" />, data())
-  const cell = (stage) => row('A-3').getByLabelText(`${stage} for A-3`).closest('td')
-  expect(cell('Submission')).toHaveTextContent('2026-12-19')
-  expect(cell('Preparation On Site')).toHaveTextContent(/^$/) // ticked before the dates
-  expect(cell('Approval')).toHaveTextContent(/^$/)
+  const day = (stage) => row('A-3').getByLabelText(`${stage} for A-3`).closest('td').querySelector('.tbd')?.textContent
+  expect(day('Submission')).toBe('2026-12-19')
+  expect(day('Preparation On Site')).toBeUndefined() // ticked before the dates
+  expect(day('Approval')).toBeUndefined()
 })
 test('the day each was added is shown, and cannot be changed; older ones show a dash', () => {
   show(<Invoices projectId="p" />, data())

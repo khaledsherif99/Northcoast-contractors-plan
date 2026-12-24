@@ -7,6 +7,7 @@ import { todayIso } from '../logic/dates.js'
 import { MAX_SUBS, moved, named, planEverywhere, planUndo, same } from '../logic/everywhere.js'
 import { STAGES, stagesOf } from '../logic/invoices.js'
 import { planMasterUndo, stateOf } from '../logic/masterUndo.js'
+import { mergeOrder } from '../logic/order.js'
 import { subsOf } from '../logic/progress.js'
 import { VO_CHECKS } from '../logic/vo.js'
 import { whileOnline } from './online.js'
@@ -333,6 +334,13 @@ export function makeActions({ db, member, data, onCommit }) {
     renameTrade(p, trade, text) {
       const name = free(named(text), tradesOf(p).filter((t) => t.id !== trade.id))
       save(p, `renamed ${trade.name} to ${name}`, (b) => b.update(inside(p, 'trades', trade.id), { name }))
+    },
+    /** ids: works in their new order. firestore.rules lets only an admin do this. */
+    orderTrades(p, ids) {
+      const all = tradesOf(p)
+      const next = mergeOrder(all.map((t) => t.id), ids).map((id) => all.find((t) => t.id === id))
+      const list = next.map((t, order) => ({ t, order })).filter(({ t, order }) => t.order !== order)
+      if (list.length) save(p, 'new order of works', (b) => list.forEach(({ t, order }) => b.update(inside(p, 'trades', t.id), { order })))
     },
     setWeight(p, trade, value) {
       const weight = value === '' ? NaN : Number(value)

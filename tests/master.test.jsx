@@ -96,5 +96,5 @@ test('only admins get the tab, also by its address', async () => {
   act(() => navigate('master'))
   show(<Main />, makeData({ role: 'manager' }))
   expect(screen.queryByText('Master Plan')).toBeNull()
-  expect(screen.getByText('Choose a project')).toBeVisible()
+  expect(screen.getByRole('heading', { name: 'Projects' })).toBeVisible()
 })

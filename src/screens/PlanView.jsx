@@ -4,9 +4,9 @@ import { mainContractor } from '../logic/contractors.js'
 import { todayIso } from '../logic/dates.js'
 import { buildRows, percentOf, unitFlags, unitProgress } from '../logic/progress.js'
 
-const BANDS = ['#dfe8ee', '#a9c9df', '#2f77a8', '#1d5f8e']
+const BANDS = ['var(--b0)', 'var(--b1)', 'var(--b2)', 'var(--b3)']
 const PEOPLE = ['#2f66c9', '#e08a1e', '#1f9a8f', '#a8478c', '#5b9a2f', '#c2453d']
-const DONE = '#1d5f8e', ACTIVE = '#a9c9df', OPEN = '#e0a020', ABSENT = '#c5ced6', NOBODY = '#9aa6b0'
+const DONE = 'var(--b3)', ACTIVE = 'var(--b1)', OPEN = '#e0a020', ABSENT = '#c5ced6', NOBODY = '#9aa6b0'
 
 export function fillFor(rows, { trade, mode, contractors, mains, names = true }) {
   if (trade) {

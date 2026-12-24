@@ -5,6 +5,8 @@ import { shrinkImage } from '../logic/image.js'
 import { buildRows, percentOf, projectProgress, unitFlags } from '../logic/progress.js'
 import Unit from '../popups/Unit.jsx'
 import { navigate } from '../ui/history.js'
+import { askUnit, wantedUnit } from '../ui/openUnit.js'
+import { useSlide } from '../ui/useSlide.js'
 import ContractorView from './ContractorView.jsx'
 import PlanView from './PlanView.jsx'
 import WeekView from './WeekView.jsx'
@@ -45,7 +47,9 @@ export default function Project({ projectId, tab: asked }) {
   const { projects, units, works, trades, can, useImage } = useData()
   const tabs = TABS.filter(([name]) => name !== 'contractors' || can.may('seeContractors'))
   const tab = tabs.some(([name]) => name === asked) ? asked : 'plan'
-  const [unitId, setUnitId] = useState(null)
+  const [unitId, setUnitId] = useState(wantedUnit)
+  useSlide({ list: tabs.map(([id]) => ({ id })), id: tab, onGo: (name) => navigate(projectId, name), body: () => document.querySelector('main > .view'), top: () => document.getElementById('tabs') })
+  useEffect(() => askUnit(null), [])
   const project = projects.find((p) => p.id === projectId)
   const plan = useImage(projectId, 'plan')
   const today = todayIso()
@@ -77,11 +81,6 @@ export default function Project({ projectId, tab: asked }) {
     return () => removeEventListener('click', tap, true)
   }, [unitId])
 
-  const showUnit = (id) => {
-    navigate(projectId, 'plan')
-    setUnitId(id)
-  }
-
   return (
     <main className="app">
       <div className="lside">
@@ -106,9 +105,9 @@ export default function Project({ projectId, tab: asked }) {
         </div>
       </div>
       {tab === 'plan' && <PlanView project={project} onUnit={setUnitId} selected={unitId} />}
-      {tab === 'contractors' && <ContractorView projectId={projectId} onUnit={showUnit} />}
-      {tab === 'week' && <WeekView projectId={projectId} onUnit={showUnit} />}
-      {unitId && units[projectId].some((u) => u.id === unitId) && <Unit projectId={projectId} unitId={unitId} onClose={() => setUnitId(null)} />}
+      {tab === 'contractors' && <ContractorView projectId={projectId} onUnit={setUnitId} />}
+      {tab === 'week' && <WeekView projectId={projectId} onUnit={setUnitId} />}
+      {unitId && units[projectId].some((u) => u.id === unitId) && <Unit projectId={projectId} unitId={unitId} onGo={setUnitId} onClose={() => setUnitId(null)} />}
     </main>
   )
 }

@@ -1,8 +1,11 @@
 import { Fragment, useState } from 'react'
 import { useData, useRun } from '../data/contexts.js'
 import { checksOf, VO_CHECKS } from '../logic/vo.js'
+import AddBox from '../ui/AddBox.jsx'
 import { AddedOn, Check, TableBox } from '../ui/CheckTable.jsx'
 import ConfirmButton from '../ui/ConfirmButton.jsx'
+import { navigate } from '../ui/history.js'
+import ProjectTabs from '../ui/ProjectTabs.jsx'
 
 const short = (text) => (text.length > 40 ? text.slice(0, 40) + '…' : text)
 
@@ -26,10 +29,10 @@ function Row({ projectId, vo, number, mayEdit, editing, onEdit }) {
       <tr aria-label={name}>
         <th scope="row" className="vot"><span className="von">{number}</span><span dir="auto">{vo.text}</span></th>
         {VO_CHECKS.map(([id, text]) => (
-          <Check key={id} label={`${text} for ${name}`} checked={done[id]} day={vo[id + 'On']} may={mayEdit} onChange={(v) => run(() => actions.setVoCheck(projectId, vo, id, v))} />
+          <Check key={id} text={text} label={`${text} for ${name}`} checked={done[id]} day={vo[id + 'On']} may={mayEdit} onChange={(v) => run(() => actions.setVoCheck(projectId, vo, id, v))} />
         ))}
         <AddedOn day={vo.addedOn} />
-        {mayEdit && <td><button className="lk" type="button" aria-expanded={editing} aria-label={(editing ? 'Close ' : 'Edit ') + name} onClick={onEdit}>{editing ? 'Close' : 'Edit'}</button></td>}
+        {mayEdit && <td className="tbe"><button className="lk" type="button" aria-expanded={editing} aria-label={(editing ? 'Close ' : 'Edit ') + name} onClick={onEdit}>{editing ? 'Close' : 'Edit'}</button></td>}
       </tr>
       {editing && (
         <tr className="edr">
@@ -57,7 +60,7 @@ function NewVo({ projectId }) {
   }
   return (
     <form className="panel vonew" onSubmit={submit}>
-      <label className="fl"><span>Text</span><textarea className="q" name="text" dir="auto" rows={2} maxLength={1000} /></label>
+      <label className="fl"><span>Text</span><textarea data-unsent className="q" name="text" dir="auto" rows={2} maxLength={1000} /></label>
       <button className="send" type="submit">+ Add VO</button>
     </form>
   )
@@ -74,9 +77,11 @@ export default function Vo({ projectId }) {
         <div className="sub" dir="auto">{projects.find((p) => p.id === projectId).name}</div>
         <h1>VO</h1>
       </div>
+      <ProjectTabs projects={projects.filter((p) => can.may('seeVo', p.id))} id={projectId} onGo={(id) => navigate(id, 'vo')} />
+      <div className="sld">
       {!list ? <p className="empty">Loading VO…</p> : (
         <>
-          {mayEdit && <NewVo projectId={projectId} />}
+          {mayEdit && <AddBox label="+ New VO"><NewVo projectId={projectId} /></AddBox>}
           {!list.length ? <p className="empty">No VO yet.</p> : (
             <TableBox label="VO list">
               <thead>
@@ -97,6 +102,7 @@ export default function Vo({ projectId }) {
           )}
         </>
       )}
+      </div>
     </main>
   )
 }

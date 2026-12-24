@@ -23,7 +23,7 @@ test('the top bar stays on every screen, and only admins see History and People'
   expect(links()).toEqual(['⌂ Home', 'Master Plan', '💬 Chat', 'History', 'People'])
   await user.click(screen.getByRole('button', { name: '⌂ Home' }))
   expect(screen.getByRole('button', { name: '⌂ Home' })).toHaveAttribute('aria-current', 'page')
-  expect(screen.getByText('Choose a project')).toBeVisible()
+  expect(screen.getByRole('heading', { name: 'Projects' })).toBeVisible()
   rerender(<Main />, makeData({ role: 'manager' }))
   expect(links()).toEqual(['⌂ Home', '💬 Chat'])
   expect(screen.queryByRole('button', { name: 'App' })).toBeNull()

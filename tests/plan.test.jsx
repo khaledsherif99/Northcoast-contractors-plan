@@ -12,12 +12,12 @@ const rowsWith = (done, all, more) => buildRows(Array.from({ length: all }, (_, 
 const fill = (rows, o) => fillFor(rows, { trade: null, mode: 'progress', contractors, mains: ['c1'], ...o })
 
 describe('unit colours', () => {
-  test.each([[0, '#dfe8ee'], [19, '#dfe8ee'], [20, '#a9c9df'], [39, '#a9c9df'], [40, '#2f77a8'], [59, '#2f77a8'], [60, '#1d5f8e'], [100, '#1d5f8e']])('%i%% is %s', (n, color) => {
+  test.each([[0, 'var(--b0)'], [19, 'var(--b0)'], [20, 'var(--b1)'], [39, 'var(--b1)'], [40, 'var(--b2)'], [59, 'var(--b2)'], [60, 'var(--b3)'], [100, 'var(--b3)']])('%i%% is %s', (n, color) => {
     expect(fill(rowsWith(n, 100))).toEqual({ color, label: n + '%' })
   })
   test.each([
-    ['done', rowsWith(1, 1), '#1d5f8e'],
-    ['Ann', rowsWith(0, 1, { contractorIds: ['c1'] }), '#a9c9df'],
+    ['done', rowsWith(1, 1), 'var(--b3)'],
+    ['Ann', rowsWith(0, 1, { contractorIds: ['c1'] }), 'var(--b1)'],
     ['—', rowsWith(0, 1), '#e0a020'],
     ['none', [], '#c5ced6'],
   ])('one trade shows "%s"', (label, rows, color) => {

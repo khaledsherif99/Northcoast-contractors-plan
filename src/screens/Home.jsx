@@ -1,11 +1,13 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { useData } from '../data/contexts.js'
 import { todayIso } from '../logic/dates.js'
+import { listWorks } from '../logic/followUp.js'
 import { STAGES, stageCounts } from '../logic/invoices.js'
 import { buildRows, percentOf, projectProgress, unitFlags } from '../logic/progress.js'
 import { checkCounts, VO_CHECKS } from '../logic/vo.js'
 import { useOpen } from '../popups/open.js'
 import { navigate } from '../ui/history.js'
+import { askUnit } from '../ui/openUnit.js'
 import { InstallButton } from '../ui/install.jsx'
 
 function Card({ project, index }) {
@@ -18,7 +20,7 @@ function Card({ project, index }) {
   const late = units[id].reduce((n, u) => n + unitFlags(buildRows(works[id], trades[id], u.id, today), today).late, 0)
   const count = units[id].length
   return (
-    <button className="pc" type="button" style={{ '--i': index }} onClick={() => navigate(id)}>
+    <button className="pc prj" type="button" style={{ '--i': index }} onClick={() => navigate(id)}>
       {(cover ?? plan) ? <img src={cover ?? plan} alt="" /> : <span className="noimg" />}
       <span className="pcs">
         <span className="h2" dir="auto">{project.name}</span>
@@ -34,59 +36,37 @@ function Card({ project, index }) {
   )
 }
 
-const reduced = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+const FIRST = 4
 
-/** One project in the middle at a time: swipe, scroll, the arrows, the dots, or the arrow keys. Works the same right to left. */
-function Carousel({ projects }) {
-  const track = useRef(null)
-  const [at, setAt] = useState(0)
-  const count = projects.length
-  const shown = Math.min(at, count - 1)
-  const slides = () => [...track.current.children]
-  const go = (i) => {
-    const n = Math.max(0, Math.min(count - 1, i))
-    setAt(n)
-    slides()[n]?.scrollIntoView?.({ behavior: reduced() ? 'auto' : 'smooth', block: 'nearest', inline: 'center' })
-    return n
-  }
-  // the slide nearest the middle, measured on the screen, so the reading direction does not matter
-  const settle = () => {
-    const box = track.current.getBoundingClientRect()
-    const middle = box.left + box.width / 2
-    const gaps = slides().map((s) => {
-      const r = s.getBoundingClientRect()
-      return Math.abs(r.left + r.width / 2 - middle)
-    })
-    setAt(gaps.indexOf(Math.min(...gaps)))
-  }
-  const key = (e) => {
-    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
-    e.preventDefault()
-    // the arrow pointing right goes to the card on the right, also right to left
-    const rtl = getComputedStyle(track.current).direction === 'rtl'
-    const n = go(shown + ((e.key === 'ArrowRight') !== rtl ? 1 : -1))
-    slides()[n].querySelector('button')?.focus({ preventScroll: true })
+/** What is late or due within 3 days, in every project, the latest first. */
+function FollowUp({ projects }) {
+  const data = useData()
+  const [all, setAll] = useState(false)
+  const today = todayIso()
+  const list = projects.flatMap((project) => listWorks(project.id, data, today).filter((x) => x.status).map((x) => ({ ...x, project }))).sort((a, b) => a.left - b.left)
+  const late = list.filter((x) => x.status === 'late').length
+  const openUnit = (x) => {
+    askUnit(x.unit.id)
+    navigate(x.project.id, 'week')
   }
   return (
-    <section className="car" aria-roledescription="carousel" aria-label="Projects">
-      <div className="cart" ref={track} onScroll={settle} onKeyDown={key}>
-        {projects.map((p, i) => (
-          <div className="cars" role="group" aria-roledescription="slide" aria-label={`${i + 1} of ${count}`} key={p.id}>
-            <Card project={p} index={i} />
-          </div>
-        ))}
-      </div>
-      {count > 1 && (
-        <div className="carn">
-          <button className="carb" type="button" aria-label="Previous project" disabled={shown === 0} onClick={() => go(shown - 1)}><span aria-hidden="true">‹</span></button>
-          <span className="carc" aria-live="polite">{shown + 1} / {count}</span>
-          <span className="dots">
-            {projects.map((p, i) => (
-              <button type="button" key={p.id} aria-label={`Go to ${p.name}`} aria-current={i === shown ? 'true' : undefined} onClick={() => go(i)} />
+    <section className="fu" aria-labelledby="hfu">
+      <h2 className="hs" id="hfu">Needs follow-up</h2>
+      {!list.length ? <p className="empty">Nothing is late or due in the next 3 days.</p> : (
+        <>
+          <p className="sub">{[late && `${late} late`, list.length > late && `${list.length - late} due within 3 days`].filter(Boolean).join(', ')}</p>
+          <ul className="ful">
+            {(all ? list : list.slice(0, FIRST)).map((x) => (
+              <li key={x.project.id + x.work.id}>
+                <button type="button" className={'fur ' + x.status} onClick={() => openUnit(x)}>
+                  <span className="fud"><b>{Math.abs(x.left)}</b><span>{x.status === 'late' ? (x.left === -1 ? 'day late' : 'days late') : x.left === 1 ? 'day left' : 'days left'}</span></span>
+                  <span className="fut"><b dir="auto">{x.name}</b><span dir="auto">{x.project.name}, {x.unit.title}</span>{(x.person || !x.work.contractorIds.length) && <span dir="auto">{x.person ?? 'Not assigned yet'}</span>}</span>
+                </button>
+              </li>
             ))}
-          </span>
-          <button className="carb" type="button" aria-label="Next project" disabled={shown === count - 1} onClick={() => go(shown + 1)}><span aria-hidden="true">›</span></button>
-        </div>
+          </ul>
+          {list.length > FIRST && <button className="lk" type="button" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show less' : `Show all ${list.length}`}</button>}
+        </>
       )}
     </section>
   )
@@ -136,11 +116,16 @@ export default function Home() {
             {can.may('addProjects') && <button className="chip" type="button" onClick={() => open('newProject')}>+ Add project</button>}
           </div>
         </div>
-        {(billed.length > 0 || varied.length > 0) && <h2 className="hs">Projects</h2>}
-        {projects.length ? <p className="sub">Choose a project</p> : (
-          <p className="empty">{empty}</p>
+        {!projects.length && <p className="empty">{empty}</p>}
+        {projects.length > 0 && (
+          <div className="hmain">
+            <FollowUp projects={projects} />
+            <section aria-labelledby="hprj">
+              <h2 className="hs" id="hprj">Projects</h2>
+              <div className="cars">{projects.map((p, i) => <Card key={p.id} project={p} index={i} />)}</div>
+            </section>
+          </div>
         )}
-        {projects.length > 0 && <Carousel projects={projects} />}
         {billed.length > 0 && (
           <section className="hinv" aria-labelledby="hinv">
             <h2 className="hs" id="hinv">Invoices</h2>

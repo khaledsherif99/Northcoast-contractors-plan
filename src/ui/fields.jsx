@@ -43,7 +43,7 @@ export function AddRow({ label, placeholder, button = '+ Add', onAdd, maxLength 
   const add = () => text.trim() && onAdd(text.trim()) !== false && setText('')
   return (
     <div className="addrow">
-      <input dir="auto" aria-label={label} placeholder={placeholder} maxLength={maxLength} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} />
+      <input data-unsent dir="auto" aria-label={label} placeholder={placeholder} maxLength={maxLength} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} />
       <button className="send" type="button" onClick={add}>{button}</button>
     </div>
   )

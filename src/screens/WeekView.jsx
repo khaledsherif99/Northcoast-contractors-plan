@@ -1,5 +1,6 @@
 import { useData } from '../data/contexts.js'
-import { daysLeft, dueStatus, todayIso } from '../logic/dates.js'
+import { todayIso } from '../logic/dates.js'
+import { listWorks } from '../logic/followUp.js'
 import { PROBLEM } from '../logic/progress.js'
 import ConfirmButton from '../ui/ConfirmButton.jsx'
 import { days } from '../ui/Tags.jsx'
@@ -7,14 +8,7 @@ import { days } from '../ui/Tags.jsx'
 export default function WeekView({ projectId, onUnit }) {
   const { works, trades, units, contractors, can, actions } = useData()
   const today = todayIso()
-  const list = works[projectId].flatMap((work) => {
-    const unit = units[projectId].find((u) => u.id === work.unitId)
-    if (!unit) return []
-    const trade = trades[projectId].find((t) => t.id === work.tradeId)
-    const person = contractors.find((c) => c.id === work.contractorIds[0])?.name
-    const name = (trade?.name ?? 'Unnamed work') + (work.step && ' – ' + work.step)
-    return [{ work, unit, name, where: [unit.title, person].filter(Boolean).join(' · '), left: work.deadline ? daysLeft(work.deadline, today) : 0, status: dueStatus(work, today) }]
-  })
+  const list = listWorks(projectId, { works, trades, units, contractors }, today)
   const sections = [
     ['Overdue', 'bad', list.filter((x) => x.status === 'late'), (x) => `${days(-x.left)} late`],
     ['Due within 3 days', 'amb', list.filter((x) => x.status === 'soon'), (x) => (x.left ? `in ${days(x.left)}` : 'today')],

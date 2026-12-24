@@ -166,7 +166,7 @@ test('in the master: choose, see the preview, apply', async () => {
   await user.click(screen.getByRole('button', { name: 'Change contractor of Plastering' }))
   await user.click(screen.getByRole('button', { name: 'Bob Roy' }))
   await user.click(screen.getByRole('button', { name: 'Choose units' }))
-  await user.click(screen.getByRole('checkbox', { name: /Every unit/ }))
+  await user.click(screen.getByRole('checkbox', { name: /All of Alpha/ }))
   const box = screen.getByRole('region', { name: 'What will change' })
   expect(box).toHaveTextContent('Plastering: none → Bob RoyAlpha: 1A, 2A')
   expect(box).toHaveTextContent('Default of Plastering in Alpha: none → Bob Roy')

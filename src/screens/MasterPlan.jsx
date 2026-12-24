@@ -7,10 +7,12 @@ import { planMasterUndo } from '../logic/masterUndo.js'
 import ApplyMaster, { Change, count } from '../popups/ApplyMaster.jsx'
 import { Line } from '../popups/EditSteps.jsx'
 import { useOpen } from '../popups/open.js'
+import OrderWorks from '../popups/OrderWorks.jsx'
 import ConfirmButton from '../ui/ConfirmButton.jsx'
 import ContractorPick from '../ui/ContractorPick.jsx'
 import { AddRow } from '../ui/fields.jsx'
 import { Chevron, Pencil } from '../ui/icons.jsx'
+import ProjectTabs from '../ui/ProjectTabs.jsx'
 
 /** Where a name is used, only when that is not everywhere its parent is. */
 function Where({ item, parent }) {
@@ -19,9 +21,8 @@ function Where({ item, parent }) {
   return <p className="hint">Only in {item.units} of {count(parent.units, 'unit')} with <bdi>{parent.name}</bdi></p>
 }
 
-/** The contractor of a work: the waiting choice, or the default of each project. */
-function Contractor({ item, onPick }) {
-  const data = useData()
+/** The contractor of a work: the waiting choice, or the default. data: with only the project shown. */
+function Contractor({ item, data, onPick }) {
   const [open, setOpen] = useState(false)
   const all = defaultsOf(item.id, data)
   const one = all.length > 0 && all.every((d) => sameIds(d.ids, all[0].ids)) // the same in every project
@@ -67,15 +68,16 @@ function LastApplied({ last, onDone }) {
   )
 }
 
-/** Every work, step and sub-step once, for all projects. draft: {before, after}, or null while nothing is changed. */
-export default function MasterPlan({ draft, onDraft }) {
-  const data = useData()
+/** Every work, step and sub-step of one project, each name once. draft: {before, after}, or null while nothing is changed. */
+function ProjectMaster({ project, draft, onDraft }) {
+  const all = useData()
+  const data = { ...all, projects: [project] }
   const run = useRun()
   const [open, setOpen] = useState(null) // one work at a time
-  const openPopup = useOpen()
+  const [ordering, setOrdering] = useState(false)
   const [choosing, setChoosing] = useState(false)
   const toast = useToast()
-  const undo = createUndo(localStorage, data.member.id, 'master')
+  const undo = createUndo(localStorage, data.member.id, 'master/' + project.id)
   const [applied, setApplied] = useState(undo.list)
   const onApplied = (result) => {
     const entry = { ...result, at: Date.now() }
@@ -96,27 +98,27 @@ export default function MasterPlan({ draft, onDraft }) {
     })
   const line = (label, path, list, i) => (
     <Line label={label} name={list[i].name} first={i === 0} last={i === list.length - 1}
-      onRename={(name) => edit(renameItem, path, list[i].id, name)} onMove={(by) => edit(moveItem, path, list[i].id, by)} onRemove={() => edit(removeItem, path, list[i].id)} />
+      onRename={(name) => edit(renameItem, path, list[i].id, name)} onMove={path.length ? (by) => edit(moveItem, path, list[i].id, by) : undefined} onRemove={() => edit(removeItem, path, list[i].id)} />
   )
+  // the order is saved at once, so it must not cross changes that still wait with the old one
+  const rows = data.trades[project.id].filter((t) => before.some((w) => w.id === t.name.trim().toLowerCase())).map((t) => ({ tradeId: t.id, name: t.name }))
   return (
-    <main className="invs mst">
-      <div>
-        <div className="sub">All projects</div>
-        <h1>Master Plan</h1>
-      </div>
-      <p className="hint">Every work, step and sub-step, each name once. Changes wait here until you apply them.</p>
-      <button className="chip cpm" type="button" onClick={() => openPopup('contractors')}>Manage contractors</button>
+    <>
       {applied[0] && !draft && <LastApplied key={applied[0].at} last={applied[0]} onDone={forget} />}
       <section className="blk">
-        <h2 className="sec">Works</h2>
+        <div className="mhd">
+          <h2 className="sec">Works in <bdi>{project.name}</bdi></h2>
+          {rows.length > 1 && <button className="chip" type="button" disabled={changes.length > 0} onClick={() => setOrdering(true)}>Change order</button>}
+        </div>
+        {changes.length > 0 && rows.length > 1 && <p className="hint">To change the order, first apply or cancel the waiting changes.</p>}
         {items.map((work, i) => (
           <div className={'ew' + (open === work.id ? ' open' : '')} key={work.id}>
             <button className="ewh" type="button" aria-expanded={open === work.id} onClick={() => setOpen(open === work.id ? null : work.id)}>
               <span className="n" dir="auto">{work.name}</span>
-              <span className="sub">{work.units ? `${work.projects.join(', ')} · ${count(work.units, 'unit')}` : 'New'}</span>
+              <span className="sub">{work.units ? count(work.units, project.unitWord) : 'New'}</span>
               <Chevron />
             </button>
-            <Contractor item={work} onPick={(ids) => edit(pickContractor, work.id, ids)} />
+            <Contractor item={work} data={data} onPick={(ids) => edit(pickContractor, work.id, ids)} />
             {open === work.id && (
               <div className="ewb">
                 <div className="fl eds"><span>Name of the work</span>{line('Work name', [], items, i)}</div>
@@ -155,7 +157,34 @@ export default function MasterPlan({ draft, onDraft }) {
           <button className="big" type="button" onClick={() => setChoosing(true)}>Choose units</button>
         </section>
       )}
-      {choosing && draft && <ApplyMaster draft={draft} onApplied={onApplied} onClose={() => setChoosing(false)} />}
+      {choosing && draft && <ApplyMaster project={project} draft={draft} onApplied={onApplied} onClose={() => setChoosing(false)} />}
+      {ordering && <OrderWorks project={project} rows={rows} onClose={() => setOrdering(false)} />}
+    </>
+  )
+}
+
+/** One part for each project, so a change in one never reaches another. drafts: {project id: draft}, or null. */
+export default function MasterPlan({ draft: drafts, onDraft }) {
+  const { projects } = useData()
+  const openPopup = useOpen()
+  const [chosen, setChosen] = useState(null)
+  const project = projects.find((p) => p.id === chosen) ?? projects[0]
+  const waiting = (p) => (drafts?.[p.id] ? changesOf(drafts[p.id].before, drafts[p.id].after).length : 0)
+  return (
+    <main className="invs mst">
+      <div className="mtop">
+        <h1>Master Plan</h1>
+        <button className="chip cpm" type="button" onClick={() => openPopup('contractors')}>Manage contractors</button>
+      </div>
+      {!project ? <p className="empty">No projects yet.</p> : (
+        <>
+          <ProjectTabs projects={projects} id={project.id} onGo={setChosen} badge={waiting} badgeWords={(n) => count(n, 'change') + ' waiting'} />
+          <div className="sld">
+          <p className="hint">What you change here reaches only <bdi>{project.name}</bdi>. It waits until you apply it.</p>
+          <ProjectMaster key={project.id} project={project} draft={drafts?.[project.id] ?? null} onDraft={(d) => onDraft({ ...drafts, [project.id]: d })} />
+          </div>
+        </>
+      )}
     </main>
   )
 }

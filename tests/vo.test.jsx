@@ -48,10 +48,10 @@ test('a table with the text, a box for each check and the day it was added', () 
 })
 test('the day a box was ticked is under it, only while it is ticked', () => {
   show(<Vo projectId="p" />, data())
-  const cell = (check, name) => row(name).getByLabelText(`${check} for ${name}`).closest('td')
-  expect(cell('Site Working Structure', 'VO 2')).toHaveTextContent('2026-12-20')
-  expect(cell('S.D', 'VO 2')).toHaveTextContent(/^$/) // a day left from an earlier tick is not shown
-  expect(cell('Site Working Structure', 'VO 1')).toHaveTextContent(/^$/) // ticked before the dates
+  const day = (check, name) => row(name).getByLabelText(`${check} for ${name}`).closest('td').querySelector('.tbd')?.textContent
+  expect(day('Site Working Structure', 'VO 2')).toBe('2026-12-20')
+  expect(day('S.D', 'VO 2')).toBeUndefined() // a day left from an earlier tick is not shown
+  expect(day('Site Working Structure', 'VO 1')).toBeUndefined() // ticked before the dates
   expect(screen.getAllByRole('columnheader').slice(1, 5).every((h) => h.classList.contains('tbc'))).toBe(true) // titles centred over the boxes
 })
 test('adds a text with no date to fill in, ticks, edits and removes', async () => {

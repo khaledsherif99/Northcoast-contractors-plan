@@ -38,9 +38,10 @@ const TELL = {
   ir: () => <>The IR boxes will disappear here. They show only on a step called First fix in a work that starts with Electric.</>,
 }
 
-/** Chooses the units for the waiting changes, shows exactly what happens there, and applies it. onApplied: receives what the undo needs. */
-export default function ApplyMaster({ draft, onApplied, onClose }) {
-  const data = useData()
+/** Chooses the units for the waiting changes, shows exactly what happens there, and applies it. project: the only one it reaches. onApplied: receives what the undo needs. */
+export default function ApplyMaster({ project, draft, onApplied, onClose }) {
+  const all = useData()
+  const data = { ...all, projects: [project] }
   const { projects, units, actions } = data
   const run = useRun()
   const toast = useToast()
@@ -83,11 +84,10 @@ export default function ApplyMaster({ draft, onApplied, onClose }) {
     })
   const told = plan?.notes.filter((n) => TELL[n.kind]) ?? []
   return (
-    <Popup title="Where should this go?" subtitle={count(changes.length, 'change')} onClose={onClose} wide>
+    <Popup title="Where should this go?" subtitle={`${project.name}, ${count(changes.length, 'change')}`} onClose={onClose} wide>
       <div className="form apm">
         <section className="blk">
           <h3 className="sec">Units</h3>
-          {All('Every unit in the app', every)}
           {projects.map((p) => (
             <div key={p.id} role="group" aria-label={p.name}>
               {All(`All of ${p.name}`, placesOf(p))}

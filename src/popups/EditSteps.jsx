@@ -7,13 +7,13 @@ export const Remove = ({ name, onConfirm }) => (
   <ConfirmButton className="rmv" label={<><span aria-hidden="true">Remove</span><span className="visually-hidden">Remove {name}</span></>} confirmLabel="Tap again" onConfirm={onConfirm} />
 )
 
-/** One name with everything that can be done to it. */
+/** One name with everything that can be done to it. Without onMove it has no arrows. */
 export function Line({ label, name, first, last, onRename, onMove, onRemove }) {
   return (
     <div className="addrow">
       <SavedInput aria-label={label} maxLength={100} value={name} onSave={onRename} />
-      <button className="mv" type="button" aria-label={`Move ${name} up`} disabled={first} onClick={() => onMove(-1)}>↑</button>
-      <button className="mv" type="button" aria-label={`Move ${name} down`} disabled={last} onClick={() => onMove(1)}>↓</button>
+      {onMove && <button className="mv" type="button" aria-label={`Move ${name} up`} disabled={first} onClick={() => onMove(-1)}>↑</button>}
+      {onMove && <button className="mv" type="button" aria-label={`Move ${name} down`} disabled={last} onClick={() => onMove(1)}>↓</button>}
       <Remove name={name} onConfirm={onRemove} />
     </div>
   )

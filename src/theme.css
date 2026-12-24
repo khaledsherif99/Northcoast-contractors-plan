@@ -307,3 +307,100 @@ fieldset.blk.tl{padding:14px 16px}details.blk{display:block}
 .cpf{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}.cpf .lk,.cdf .lk{min-height:44px;font-size:13px}.cpf .send{min-height:44px}.cpn{display:grid;gap:10px}
 .cdf{display:flex;flex-wrap:wrap;align-items:center;gap:0 10px;padding:0 8px 4px 18px}.cph .n{display:grid;padding:6px 0;overflow-wrap:anywhere}.cph .sub{font-weight:400}.cpm{justify-self:start;align-self:flex-start}.cpu{display:block}.big:disabled{opacity:.45;cursor:default}
 .cmv{overflow-wrap:anywhere;font-size:14px}
+
+/* ===== phones first: follow-up list, cards, moving between units ===== */
+
+/* Home: what needs a call today comes first, the days lead each row */
+.hmain{display:grid;gap:28px;margin-top:8px}.hmain>*{min-width:0}#home .hs{margin:0 0 4px}
+.fu>.sub{margin-bottom:10px!important}.ful{margin:0;padding:0;list-style:none;background:var(--sf);border-radius:16px;overflow:hidden}
+.ful li+li{border-top:1px solid var(--ln)}
+.fur{display:grid;grid-template-columns:76px minmax(0,1fr);align-items:center;width:100%;min-height:76px;padding:0;border:0;background:none;color:var(--fg);text-align:start}
+.fur:hover{background:color-mix(in srgb,var(--fg) 4%,transparent)}.fur:focus-visible{outline:2px solid var(--ac);outline-offset:-2px}
+.fud{display:grid;justify-items:center;align-content:center;align-self:stretch;font-size:12px;line-height:1.2;color:var(--bad);background:color-mix(in srgb,var(--bad) 9%,transparent)}.fud b{font-size:26px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums}
+.fur.soon .fud{color:var(--wn);background:color-mix(in srgb,var(--wn) 10%,transparent)}
+.fut{display:grid;padding:10px 14px;font-size:13px;color:var(--mu);overflow-wrap:anywhere}.fut b{font-size:15px;font-weight:600;color:var(--fg)}
+.fu>.lk{font-size:14px;margin-top:4px}
+
+/* Home: a project is one row, picture beside its numbers */
+.cars{display:grid;gap:12px;flex:none;margin-top:10px}
+.cars .pc.prj{display:grid;grid-template-columns:104px minmax(0,1fr);border:0;border-radius:16px;box-shadow:none;animation:none}
+.cars .prj img,.cars .prj .noimg{width:100%;height:100%;min-height:112px;animation:none;object-fit:cover}
+.cars .prj:hover{transform:none;outline:2px solid var(--ac)}.cars .prj:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.prj .pcs{padding:12px 14px;gap:4px;align-content:center}.prj .pcs .h2{font-size:19px;font-weight:600}.prj .pcs .bar{margin:6px 0 4px}.prj .pst{font-size:13px}
+#home .hinv .pc{border:0;border-radius:16px;box-shadow:none;animation:none}
+
+/* comfortable targets, and no zoom when an iPhone field is touched */
+.lk{min-height:44px}.chip,.addrow .send,.units button{min-height:44px}.units button{min-width:44px;font-size:13px}
+.q,.vonew textarea,.urow select,select.fi{font-size:16px}
+.cam{width:44px;height:44px;right:2px;bottom:2px;background:radial-gradient(circle,rgba(10,20,28,.62) 0 16px,transparent 17px)}
+summary{min-height:44px}
+
+/* unit: show only some of the works */
+.ufil{margin-top:14px;padding-bottom:2px}.ufil .chip span{opacity:.7;margin-left:2px}.ufil .chip.lt:not([aria-pressed="true"]){color:var(--bad);border-color:var(--bad)}.ufil .chip.lt[aria-pressed="true"]{background:var(--bad);border-color:var(--bad)}
+
+/* invoices and VO */
+.tbn{display:none}
+@media(min-width:700px){.addb{display:none}}
+@media(max-width:699.98px){
+ .hero{height:84px;grid-template-columns:repeat(3,1fr);grid-template-rows:1fr;border-radius:14px}.ph.big{grid-row:auto}
+ .top{min-height:0}.top h1{font-size:20px}.app{gap:10px}
+ .addb{justify-self:start;min-height:48px;padding:0 20px}.addf:not(.on){display:none}
+ .tblw{overflow:visible;background:none;border:0;border-radius:0}
+ .tbl,.tbl tbody{display:block;min-width:0}.tbl thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .tbl tbody{display:grid;gap:14px}
+ .tbl tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;padding:14px;background:var(--sf);border-radius:16px}
+ .tbl tbody tr>*{display:block;padding:0;border:0;background:none}
+ .tbl tbody tr>:first-child{position:static;background:none;max-width:none;min-width:0;padding-bottom:4px}
+ .tbct b{font-size:17px}.tbct{font-size:14px}.vot{font-size:15px}
+ .tbl .tbe{grid-area:1/2}.tbe .lk{font-size:14px;min-width:44px;margin-top:-10px}
+ .tbl .tbc,.tbl .add,.tbl .edr>td{grid-column:1/-1}
+ .tbck{flex-direction:row;justify-content:flex-start;gap:12px;min-height:50px;padding:0 14px;border-radius:12px;background:var(--sf2)}
+ .tbck:has(:checked){background:color-mix(in srgb,var(--ac) 14%,var(--sf))}.tbck:focus-within{outline:2px solid var(--ac)}
+ .tbc .form-check-input{width:24px;height:24px}.tbn{display:block;flex:1;text-align:start;font-size:15px}
+ .tbl .add{font-family:var(--fs);font-size:13px}.tbl .add::before{content:"Added "}.tbl .add.none{display:none}
+ .tbl tbody tr:has(+ .edr){border-radius:16px 16px 0 0}.tbl tbody .edr{margin-top:-14px;border-radius:0 0 16px 16px;padding-top:0}
+ .edr .invnew,.edr .vonew{position:static;max-width:none}.edr .lk{color:var(--bad);justify-self:start;font-size:14px}
+}
+@media(min-width:1080px){.hmain{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:32px;align-items:start}.cars .pc.prj{grid-template-columns:150px minmax(0,1fr)}.cars .prj img,.cars .prj .noimg{height:100%;min-height:136px}}
+
+/* project card: a strip of the picture across the top, so its logo is not cut */
+.cars .pc.prj{grid-template-columns:minmax(0,1fr)}.cars .prj img,.cars .prj .noimg{height:92px;min-height:0}
+@media(min-width:1080px){.cars .pc.prj{grid-template-columns:minmax(0,1fr)}.cars .prj img,.cars .prj .noimg{height:120px;min-height:0}}
+.tbc .form-check-input{border:2px solid var(--mu);background-color:var(--sf)}.tbc .form-check-input:checked{background-color:var(--ac);border-color:var(--ac)}
+/* the Sea colours; --b0 to --b3 fill the plan, from little done to most done */
+:root{--bg:#edf3f3;--sf2:#dde9e9;--ln:#cddcdc;--ac:#0d6a72;--b0:#dcebec;--b1:#9ccfd2;--b2:#2f8f97;--b3:#0d6a72}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b1718;--sf:#132325;--sf2:#1a2e30;--ln:#284144;--ac:#62c4cb}}
+:root[data-theme="dark"]{--bg:#0b1718;--sf:#132325;--sf2:#1a2e30;--ln:#284144;--ac:#62c4cb}
+
+/* moving between units */
+.unav{display:flex;align-items:center;justify-content:space-between;margin:0 -8px 4px;font-size:13px;color:var(--mu)}
+.unav button{display:flex;align-items:center;gap:8px;min-width:76px;min-height:44px;padding:0 8px;border:0;border-radius:10px;background:none;color:var(--ac);font-size:15px;font-weight:600}.unav button:last-child{justify-content:flex-end}
+.unav button span{font-size:26px;font-weight:400;line-height:1;margin-top:-4px}.unav button:hover:not(:disabled){background:var(--sf2)}.unav button:disabled{opacity:.3;cursor:default}.unav button:focus-visible{outline:2px solid var(--ac)}
+.modal.low .modal-content{overflow-x:hidden}
+
+/* the same part of the project picture at every width, so its logo stays whole */
+.cars .prj img,.cars .prj .noimg{height:auto;aspect-ratio:3.8/1;min-height:0}
+
+/* a sideways swipe belongs to the app: without this Chrome takes it as Back or Forward and closes the popup */
+html,body{overscroll-behavior-x:none}
+.modal-content{touch-action:pan-y pinch-zoom}.modal-content .chips{touch-action:pan-x pan-y pinch-zoom}
+/* putting works in order */
+.ordb{display:block;margin:2px 0 -12px auto;font-size:14px}
+.dgl{margin:12px 0 0;padding:0;list-style:none;display:grid;gap:6px;user-select:none;-webkit-user-select:none}
+.dgl li{display:flex;align-items:center;min-height:50px;border-radius:12px;background:var(--sf2);cursor:grab}.dgl.on li{transition:transform .18s cubic-bezier(.2,.8,.3,1)}
+.dgl .n{flex:1;min-width:0;padding:8px 14px 8px 2px;overflow-wrap:anywhere}
+.grip{width:50px;height:50px;flex:none;display:grid;place-items:center;border:0;background:none;color:var(--mu);cursor:grab;touch-action:none}.grip:focus-visible{outline:2px solid var(--ac);outline-offset:-2px;border-radius:12px}
+.dgl.on li.held{position:relative;z-index:2;transition:none;cursor:grabbing;background:var(--sf);box-shadow:0 0 0 2px var(--ac),0 10px 24px rgba(0,0,0,.22)}
+.ofoot{display:flex;align-items:center;gap:16px;margin-top:12px;z-index:3}.ofoot .lk{font-size:14px}
+
+/* master plan: one part per project */
+.mtop,.mhd{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px}.mhd .sec{margin:0}.mhd .chip{background:var(--sf)}.mhd .chip:disabled{opacity:.45;cursor:default}
+.mtabs{height:52px;max-width:560px}.mtabs button{font-size:16px;font-weight:600;overflow:hidden;text-overflow:ellipsis}@media(min-width:700px){.mtabs{width:100%}}
+
+/* the arrow of a row opens it, like its name; hidden from screen readers and Tab, which have the name */
+button.chev{flex:none;padding:0;border:0;background:none;pointer-events:auto;cursor:pointer}
+
+/* sliding between works, tabs and projects */
+.unav button{max-width:42%;min-width:44px}.unav bdi{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.unav button span{flex:none}
+.sld{display:grid;gap:16px;align-content:start;min-width:0}.sld>*{min-width:0}
+main{touch-action:pan-y pinch-zoom}main .pb,main .chips,main .tblw{touch-action:pan-x pan-y pinch-zoom}
