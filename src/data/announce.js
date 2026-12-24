@@ -1,7 +1,7 @@
 import { auth, local } from './firebase.js'
 
-// The web app address of notify/Code.gs (docs/notifications-setup.md). Empty: nobody is told at once.
-const SENDER = local ? 'http://127.0.0.1:5210/' : ''
+// The web app address of notify/Code.gs (docs/notifications-setup.md).
+const SENDER = local ? 'http://127.0.0.1:5210/' : 'https://script.google.com/macros/s/AKfycbwqXxDG_0apo_frJLKtNzfOfaK9t9hEzQ3H84yhbHl-1VksK33FbMuRKXX3ILNkaTTy/exec'
 
 /** Tells the others of a message that has just been saved. The script reads it itself, with this person's own rights. */
 export async function announce(path) {
