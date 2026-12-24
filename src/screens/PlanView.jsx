@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useData } from '../data/contexts.js'
 import { mainContractor } from '../logic/contractors.js'
 import { todayIso } from '../logic/dates.js'
-import { buildRows, percentOf, unitFlags, unitProgress } from '../logic/progress.js'
+import { buildRows, currentOf, percentOf, unitFlags, unitProgress, usedTrades } from '../logic/progress.js'
 
 const BANDS = ['var(--b0)', 'var(--b1)', 'var(--b2)', 'var(--b3)']
 const PEOPLE = ['#2f66c9', '#e08a1e', '#1f9a8f', '#a8478c', '#5b9a2f', '#c2453d']
@@ -13,8 +13,9 @@ export function fillFor(rows, { trade, mode, contractors, mains, names = true })
     const row = rows.find((r) => r.tradeId === trade)
     if (!row) return { color: ABSENT, label: 'none' }
     if (row.done) return { color: DONE, label: 'done' }
-    if (!names && row.contractorIds.length) return { color: ACTIVE, label: 'active' }
-    const name = contractors.find((c) => c.id === row.contractorIds[0])?.name
+    const now = currentOf(row)
+    if (!names && now.length) return { color: ACTIVE, label: 'active' }
+    const name = contractors.find((c) => c.id === now[0])?.name
     return name ? { color: ACTIVE, label: name.split(' ')[0] } : { color: OPEN, label: '—' }
   }
   const percent = percentOf(unitProgress(rows))
@@ -37,10 +38,12 @@ const article = (word) => (/^(?!uni)[aeiou]/i.test(word) ? 'an ' : 'a ') + word
 
 export default function PlanView({ project, onUnit, selected }) {
   const { units, works, trades, contractors, can, useImage } = useData()
-  const [trade, setTrade] = useState(null)
+  const [picked, setTrade] = useState(null)
   const [mode, setMode] = useState('progress')
   const names = can.may('seeContractors')
   const id = project.id
+  const inUse = usedTrades(trades[id], works[id])
+  const trade = inUse.some((t) => t.id === picked) ? picked : null // its last unit may lose it meanwhile
   const image = useImage(id, 'plan')
   const today = todayIso()
   const wide = project.planWidth > project.planHeight * 1.3
@@ -65,7 +68,7 @@ export default function PlanView({ project, onUnit, selected }) {
       <div className="cb show">
         Show
         <div className="chips" id="chips" role="group" aria-label="Work">
-          {[{ id: null, name: 'All works' }, ...trades[id]].map((t) => (
+          {[{ id: null, name: 'All works' }, ...inUse].map((t) => (
             <button className="chip" type="button" key={t.id} aria-pressed={trade === t.id} onClick={() => setTrade(t.id)}>{t.name}</button>
           ))}
         </div>

@@ -240,6 +240,33 @@ test('invoices are added with today’s date, corrected, ticked and removed', as
   const log = (await list(dbFor(env, people.admin), 'log')).map((l) => l.text)
   expect(log).toContain('invoice B-2: Preparation On Site done')
 })
+test('two people ticking other stages of one invoice both keep their tick', async () => {
+  await setRole(env, 'manager', { seeInvoices: true, invoices: true, seeContractors: true })
+  const s = await open()
+  const read = async () => (await list(s.db, 'projects/p1/invoices')).find((i) => i.code === 'B-2')
+  s.actions.addInvoice('p1', { code: 'B-2', name: 'Paint' }, [])
+  await s.settle()
+  const seen = await read() // what both have on screen
+  s.actions.setInvoiceStage('p1', seen, 'prep', true)
+  await s.settle()
+  s.actions.setInvoiceStage('p1', seen, 'sub', true)
+  await s.settle()
+  expect(await read()).toMatchObject({ prep: true, prepOn: todayIso(), sub: true, subOn: todayIso(), appr: false })
+})
+test('a start after the deadline is refused, from either side; the same day is fine', async () => {
+  const s = await open()
+  const w = () => s.state.works.p1[0]
+  expect(() => s.actions.setStart('p1', w(), '2026-12-21')).toThrow('the start is after the deadline')
+  s.actions.setStart('p1', w(), '2026-12-20')
+  await s.settle()
+  expect(w()).toMatchObject({ start: '2026-12-20', deadline: '2026-12-20' })
+  expect(() => s.actions.setDeadline('p1', w(), '2026-12-19')).toThrow('the deadline is before the start')
+  s.actions.setDeadline('p1', w(), null)
+  await s.settle()
+  s.actions.setStart('p1', w(), '2027-03-01') // without a deadline any start is fine
+  await s.settle()
+  expect(w()).toMatchObject({ start: '2027-03-01', deadline: null })
+})
 test('a VO is added with today’s date, ticked, corrected and removed', async () => {
   await setRole(env, 'manager', { seeVo: true, vo: true, seeContractors: true })
   const s = await open()

@@ -171,6 +171,10 @@ export function planMaster({ before, after, data: { projects, units, trades, wor
 
     /** Whether something is left of a deleted step: only what is the unit's own, and only when the answer is to keep it. */
     const strip = (e, at, named, root = at) => {
+      if (e.work.irApproved) { // what was inspected stays, as in the popups of the unit
+        note('kept', root, [e.name])
+        return true
+      }
       const whole = !named && own.step(e.work)
       const kept = whole ? e.subs : e.subs.filter((s) => own.sub(e.work, s))
       const stays = (whole || kept.length > 0) && !note('own', root, whole ? [e.name] : kept.map((s) => s.name))

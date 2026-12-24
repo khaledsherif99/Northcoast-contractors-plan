@@ -36,7 +36,9 @@ function* batches(docs) {
 
 /** Writes a checked backup. Safe to run again after a stop. Leaves your own access and everything added since alone. */
 export async function restoreAll(db, backup, myEmail, onProgress) {
-  const all = decodeDocs(backup)
+  // a new password means a new account: the one in the file could be an old one, which the rules refuse
+  const accounts = new Map((await getDocsFromServer(collection(db, 'members'))).docs.map((d) => [d.ref.path, d.data().uid]))
+  const all = decodeDocs(backup).map((d) => (accounts.has(d.path) ? { ...d, data: { ...d.data, uid: accounts.get(d.path) } } : d))
   const existing = new Set()
   for (const path of new Set(all.filter((d) => neverEdited(d.path)).map((d) => collectionOf(d.path)))) {
     for (const d of (await getDocsFromServer(collection(db, path))).docs) existing.add(d.ref.path)

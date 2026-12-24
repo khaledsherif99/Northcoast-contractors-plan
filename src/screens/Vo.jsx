@@ -4,19 +4,16 @@ import { checksOf, VO_CHECKS } from '../logic/vo.js'
 import AddBox from '../ui/AddBox.jsx'
 import { AddedOn, Check, TableBox } from '../ui/CheckTable.jsx'
 import ConfirmButton from '../ui/ConfirmButton.jsx'
+import { useDraft } from '../ui/fields.jsx'
 import { navigate } from '../ui/history.js'
 import ProjectTabs from '../ui/ProjectTabs.jsx'
 
 const short = (text) => (text.length > 40 ? text.slice(0, 40) + '…' : text)
 
-/** A longer text, saved when the field is left. */
+/** A longer text, saved when the field is left or closed. */
 function VoText({ vo, onSave }) {
-  const [draft, setDraft] = useState(null)
-  const leave = () => {
-    if (draft !== null && draft !== vo.text) onSave(draft)
-    setDraft(null)
-  }
-  return <textarea className="q" dir="auto" rows={3} maxLength={1000} aria-label={'Text of ' + short(vo.text)} value={draft ?? vo.text} onChange={(e) => setDraft(e.target.value)} onBlur={leave} />
+  const { shown, setDraft, commit } = useDraft(vo.text, onSave)
+  return <textarea className="q" dir="auto" rows={3} maxLength={1000} aria-label={'Text of ' + short(vo.text)} value={shown} onChange={(e) => setDraft(e.target.value)} onBlur={commit} />
 }
 
 function Row({ projectId, vo, number, mayEdit, editing, onEdit }) {

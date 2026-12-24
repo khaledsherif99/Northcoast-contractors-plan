@@ -26,7 +26,7 @@ export default function NavBar({ projectId, master }) {
         </nav>
         <SyncBadge online={online} waiting={waiting} />
         {projectId && <MenuButton text="Project" icon={<Building />} section="project" projectId={projectId} />}
-        {(can.may('history') || can.may('addProjects')) && <MenuButton text="App" icon={<Sliders />} section="app" />}
+        {['history', 'addProjects', 'contractorList'].some((rule) => can.may(rule)) && <MenuButton text="App" icon={<Sliders />} section="app" />}
         <MenuButton text="Account" icon={<Person />} section="account" />
       </div>
     </header>

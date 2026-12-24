@@ -1,9 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { useData, useRun } from '../data/contexts.js'
+import { useData, useRun, useToast } from '../data/contexts.js'
 import { alive } from '../logic/contractors.js'
 
 /** Keeps what is being typed until it is saved, so live updates never overwrite it. Closing the popup also saves. */
-function useDraft(value, save) {
+export function useDraft(value, save) {
   const [draft, setDraft] = useState(null)
   const latest = useRef({})
   latest.current = { value, save, draft }
@@ -22,17 +22,19 @@ export function SavedInput({ value, onSave, ...rest }) {
   return <input dir="auto" {...rest} value={shown} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === 'Enter' && commit()} />
 }
 
-const realDate = (text) => text >= '2000-01-01'
+const LAST = '2099-12-31'
+const realDate = (text) => /^\d{4}-\d\d-\d\d$/.test(text) && text >= '2000-01-01' && text <= LAST
 
 /** onSave receives YYYY-MM-DD or null, once the field is left: pickers pass over other dates on the way, and a later one would count as postponed. */
 export function DateInput({ label, value, onSave }) {
   const id = useId()
-  const { shown, setDraft, commit } = useDraft(value ?? '', (text) => (text === '' || realDate(text)) && onSave(text || null))
+  const toast = useToast()
+  const { shown, setDraft, commit } = useDraft(value ?? '', (text) => (text === '' || realDate(text) ? onSave(text || null) : toast('Not saved: check the year of this date')))
   const leave = (e) => (e.target.validity.badInput ? setDraft(null) : commit())
   return (
     <label className="fl" htmlFor={id}>
       <span>{label}</span>
-      <input id={id} type="date" value={shown} onChange={(e) => setDraft(e.target.value)} onBlur={leave} />
+      <input id={id} type="date" max={LAST} value={shown} onChange={(e) => setDraft(e.target.value)} onBlur={leave} />
     </label>
   )
 }

@@ -5,7 +5,7 @@ import { RULES } from '../logic/access.js'
 import { alive, replaced, sameIds } from '../logic/contractors.js'
 import { todayIso } from '../logic/dates.js'
 import { MAX_SUBS, moved, named, planEverywhere, planUndo, same } from '../logic/everywhere.js'
-import { STAGES, stagesOf } from '../logic/invoices.js'
+import { hasStages, STAGES, stagesOf } from '../logic/invoices.js'
 import { planMasterUndo, stateOf } from '../logic/masterUndo.js'
 import { mergeOrder } from '../logic/order.js'
 import { subsOf } from '../logic/progress.js'
@@ -127,8 +127,12 @@ export function makeActions({ db, member, data, onCommit }) {
       const tick = change.done === undefined || change.done === w.done ? '' : change.done ? ', marked done' : ', reopened'
       saveWork(p, w, `IR ${approved ? 'approved' : 'submitted'}${value ? '' : ', taken back'}${tick}: ${where(p, w)}`, change)
     },
-    setStart: (p, w, start) => saveWork(p, w, `start of ${where(p, w)}: ${start ?? 'none'}`, { start }),
+    setStart(p, w, start) {
+      if (start && w.deadline && start > w.deadline) throw new Error('Not saved: the start is after the deadline. Change the deadline first')
+      saveWork(p, w, `start of ${where(p, w)}: ${start ?? 'none'}`, { start })
+    },
     setDeadline(p, w, deadline) {
+      if (deadline && w.start && w.start > deadline) throw new Error('Not saved: the deadline is before the start. Change the start first')
       const later = deadlineChange(w, deadline).postponed > w.postponed
       saveWork(p, w, `deadline of ${where(p, w)}: ${deadline ?? 'none'}`, { deadline, ...(later && { postponed: increment(1) }), ...(!deadline && { postponed: 0 }) })
     },
@@ -367,11 +371,11 @@ export function makeActions({ db, member, data, onCommit }) {
       save(p, `changed invoice ${invoice.code}${code === invoice.code ? '' : ' to ' + code}`, (b) =>
         b.update(inside(p, 'invoices', invoice.id), { ...fields, ...stamp() }))
     },
-    // all stages are written: an invoice with only the old status keeps what it showed
+    // only the ticked stage, so a colleague's tick stays; an invoice with only the old status gets all of them once, to keep what it showed
     setInvoiceStage(p, invoice, stage, done) {
       const label = STAGES.find(([id]) => id === stage)[1]
       save(p, `invoice ${invoice.code}: ${label} ${done ? 'done' : 'not done'}`, (b) =>
-        b.update(inside(p, 'invoices', invoice.id), { ...stagesOf(invoice), [stage]: done, [stage + 'On']: done ? todayIso() : deleteField(), ...stamp() }))
+        b.update(inside(p, 'invoices', invoice.id), { ...(!hasStages(invoice) && stagesOf(invoice)), [stage]: done, [stage + 'On']: done ? todayIso() : deleteField(), ...stamp() }))
     },
     removeInvoice: (p, invoice) => save(p, `removed invoice ${invoice.code}`, (b) => b.delete(inside(p, 'invoices', invoice.id))),
 

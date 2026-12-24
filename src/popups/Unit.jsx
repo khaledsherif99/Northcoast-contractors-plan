@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useData, useRun } from '../data/contexts.js'
 import { differs, namesOf, sameIds } from '../logic/contractors.js'
 import { todayIso } from '../logic/dates.js'
-import { buildRows, percentOf, PROBLEM, unitProgress } from '../logic/progress.js'
+import { buildRows, currentOf, percentOf, PROBLEM, unitProgress } from '../logic/progress.js'
 import ConfirmButton from '../ui/ConfirmButton.jsx'
 import ContractorPick from '../ui/ContractorPick.jsx'
 import { Chevron, Pencil } from '../ui/icons.jsx'
@@ -17,8 +17,8 @@ import Team from './Team.jsx'
 import Work from './Work.jsx'
 
 const GROUPS = [
-  ['In progress', (r) => !r.done && r.contractorIds.length, 'go'],
-  ['Not assigned yet', (r) => !r.done && !r.contractorIds.length, 'wait'],
+  ['In progress', (r) => !r.done && currentOf(r).length, 'go'],
+  ['Not assigned yet', (r) => !r.done && !currentOf(r).length, 'wait'],
   ['Done', (r) => r.done, 'ok'],
 ]
 
@@ -42,11 +42,8 @@ function useMoved(unitId, rows) {
   return moved
 }
 
-/** Who has the work now. When nobody has: who did the finished steps. */
-const currentOf = (row) => {
-  const now = [...new Set(row.steps.filter((s) => !s.done).flatMap((s) => s.contractorIds))]
-  return now.length ? now : row.contractorIds
-}
+/** Who has the work now, or who did it once it is done. */
+const peopleOf = (row) => (row.done ? row.contractorIds : currentOf(row))
 
 /** The contractor of every step that is not finished, when it is the same one. */
 const common = (row) => {
@@ -117,8 +114,8 @@ export default function Unit({ projectId, unitId, onGo, onClose }) {
                   <button className="nm" type="button" onClick={() => openWork(r.tradeId)}>
                     <span className="n" dir="auto">{r.name}</span>
                     <span className="sm">
-                      {can.may('seeContractors') && r.contractorIds.length > 0 && (
-                        <span dir="auto">{namesOf(currentOf(r), contractors)}</span>
+                      {can.may('seeContractors') && peopleOf(r).length > 0 && (
+                        <span dir="auto">{namesOf(peopleOf(r), contractors)}</span>
                       )}
                       {/* only what needs attention; the rest is in the popup of the work */}
                       <DueTag left={r.daysLeft} />

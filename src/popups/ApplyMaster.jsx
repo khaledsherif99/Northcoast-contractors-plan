@@ -34,8 +34,9 @@ const ASK = {
 const TELL = {
   taken: (n) => <>The name <b><Path names={n.path} /></b> is already used here, so nothing is renamed.</>,
   approved: (n) => <><b><Path names={n.path} /></b> has an approved IR here, so <Names names={n.names} /> is not added.</>,
+  kept: (n) => <>Not deleted here, because the IR is approved: <Names names={n.names} />. Take back the approval first.</>,
   outside: (n) => <>You did not choose these units, but <b><Path names={n.path} /></b> gets its new name here too: the name of a work is shared by its whole project.</>,
-  ir: () => <>The IR boxes will disappear here. They show only on a step called First fix in a work that starts with Electric.</>,
+  ir: () => <>The IR boxes will disappear here. They show only on a step called First fix in a work that starts with Electric. An approved step keeps them until the approval is taken back.</>,
 }
 
 /** Chooses the units for the waiting changes, shows exactly what happens there, and applies it. project: the only one it reaches. onApplied: receives what the undo needs. */

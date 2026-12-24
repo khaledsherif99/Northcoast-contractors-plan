@@ -88,3 +88,11 @@ test('no VO yet', () => {
   show(<Vo projectId="p" />, makeData())
   expect(screen.getByText('No VO yet.')).toBeVisible()
 })
+test('leaving the screen while the text is still being typed saves it', async () => {
+  const { user, data: d, rerender } = show(<Vo projectId="p" />, data())
+  await user.click(row('VO 1').getByRole('button', { name: 'Edit VO 1' }))
+  await user.type(screen.getByLabelText('Text of Extra wall in 1A'), ' MORE')
+  expect(d.actions.saveVoText).not.toHaveBeenCalled()
+  rerender(<p>Home</p>)
+  expect(d.actions.saveVoText.mock.calls).toEqual([['p', list[0], 'Extra wall in 1A MORE']])
+})

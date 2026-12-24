@@ -104,3 +104,13 @@ test('a destructive button needs a second tap within 3 seconds', () => {
   expect(run).toHaveBeenCalledOnce()
   vi.useRealTimers()
 })
+test('a damaged link opens Home instead of stopping the app', () => {
+  render(<Two />)
+  act(() => {
+    history.replaceState(null, '', '#/almond%/plan')
+    dispatchEvent(new PopStateEvent('popstate'))
+  })
+  expect(screen.getByRole('status')).toHaveTextContent('home/plan')
+  act(() => navigate('q'))
+  expect(screen.getByRole('status')).toHaveTextContent('q/plan')
+})

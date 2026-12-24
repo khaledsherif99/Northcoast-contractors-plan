@@ -1,12 +1,12 @@
 import { useData, useRun } from '../data/contexts.js'
-import { weightShares } from '../logic/progress.js'
+import { usedTrades, weightShares } from '../logic/progress.js'
 import { SavedInput } from '../ui/fields.jsx'
 import Popup from '../ui/Popup.jsx'
 
 export default function Weights({ projectId, onClose }) {
-  const { projects, trades, actions } = useData()
+  const { projects, trades, works, actions } = useData()
   const run = useRun()
-  const list = trades[projectId]
+  const list = usedTrades(trades[projectId], works[projectId])
   const shares = weightShares(list)
   return (
     <Popup title="Weights" subtitle={projects.find((p) => p.id === projectId).name} onClose={onClose}>

@@ -55,6 +55,15 @@ export function buildRows(works, trades, unitId, today) {
     .sort(byOrder)
 }
 
+/** The contractors of the steps that are not finished: who has the work now. Empty when nobody has. */
+export const currentOf = (row) => [...new Set(row.steps.filter((s) => !s.done).flatMap((s) => s.contractorIds))]
+
+/** The works that some unit has. One removed from every unit keeps its name in the project, but counts nowhere. */
+export const usedTrades = (trades, works) => {
+  const used = new Set(works.map((w) => w.tradeId))
+  return trades.filter((t) => used.has(t.id))
+}
+
 export function unitProgress(rows) {
   const total = rows.reduce((sum, r) => sum + r.weight, 0)
   return total ? rows.reduce((sum, r) => sum + r.weight * r.share, 0) / total : 0

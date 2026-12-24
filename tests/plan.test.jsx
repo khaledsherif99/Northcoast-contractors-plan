@@ -25,6 +25,13 @@ describe('unit colours', () => {
   })
 })
 
+test('the plan names who has the open steps', () => {
+  const people = [...contractors, { id: 'c2', name: 'Bob Roy' }]
+  const rows = (ids) => buildRows([work('u', 't', { step: 'a', done: true, contractorIds: ['c1'] }), work('u', 't', { step: 'b', contractorIds: ids })], trades, 'u', '2026-12-15')
+  const label = (ids, o) => fill(rows(ids), { trade: 't', contractors: people, ...o }).label
+  expect([label(['c2']), label([]), label(['c2'], { names: false }), label([], { names: false })]).toEqual(['Bob', '—', 'active', '—'])
+})
+
 const start = (data) => {
   navigate('p')
   return show(<Project projectId="p" tab="plan" />, data)
@@ -55,6 +62,16 @@ test('choosing a trade relabels the units', async () => {
   await user.click(screen.getByRole('button', { name: 'Painting' }))
   expect(within(screen.getByRole('button', { name: /Unit 1A/ })).getByText('none')).toBeInTheDocument()
   expect(within(screen.getByRole('button', { name: /Unit 2A/ })).getByText('—')).toBeInTheDocument()
+})
+test('a work no unit has is not offered, and a chosen one that goes away shows all works again', async () => {
+  const data = makeData()
+  data.trades.p.push({ id: 'old', name: 'Removed', weight: 10, order: 3 })
+  const { user, rerender } = start(data)
+  expect(screen.queryByRole('button', { name: 'Removed' })).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Painting' }))
+  rerender(<Project projectId="p" tab="plan" />, { ...data, works: { p: data.works.p.filter((w) => w.tradeId !== 'paint') } })
+  expect(screen.queryByRole('button', { name: 'Painting' })).toBeNull()
+  expect(screen.getByRole('button', { name: 'All works' })).toHaveAttribute('aria-pressed', 'true')
 })
 
 describe('a tap on the plan while a unit is open', () => {

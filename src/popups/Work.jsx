@@ -36,8 +36,8 @@ function Fields({ projectId, work }) {
       )}
       {dates && (
         <div className="f2">
-          <DateInput label="Start" value={work.start} onSave={(d) => actions.setStart(p, work, d)} />
-          <DateInput label="Deadline" value={work.deadline} onSave={(d) => actions.setDeadline(p, work, d)} />
+          <DateInput label="Start" value={work.start} onSave={(d) => run(() => actions.setStart(p, work, d))} />
+          <DateInput label="Deadline" value={work.deadline} onSave={(d) => run(() => actions.setDeadline(p, work, d))} />
         </div>
       )}
       {dates && (work.start || work.deadline || work.postponed > 0) && (
@@ -97,7 +97,8 @@ function Step({ projectId, work, tradeName }) {
         </button>
         <button className="chev" type="button" tabIndex={-1} aria-hidden="true" onClick={() => setOpen(!open)}><Chevron /></button>
       </div>
-      {hasIr(tradeName, work.step) && <Ir projectId={projectId} work={work} />}
+      {/* an approval locks the step, so it can be taken back here also after a new name */}
+      {(hasIr(tradeName, work.step) || work.irApproved) && <Ir projectId={projectId} work={work} />}
       {open && (
         <div className="stpb">
           {(subs.length > 0 || can.may('subSteps', projectId)) && (

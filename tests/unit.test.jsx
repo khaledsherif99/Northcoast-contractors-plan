@@ -119,7 +119,7 @@ test('a calm work shows only its name and contractor; its note and postponed cou
   Object.assign(data.works.p[0], { note: 'Use red bricks', postponed: 1 })
   const { user } = show(ui, data)
   expect(screen.getByRole('button', { name: /^Block works/ })).toHaveTextContent(/^Block worksAnn Lee$/)
-  expect(screen.getByRole('button', { name: /^Plastering/ })).toHaveTextContent(/^PlasteringAnn Lee & Bob Roy$/)
+  expect(screen.getByRole('button', { name: /^Plastering/ })).toHaveTextContent(/^Plastering$/) // who did its finished steps is inside
   await openWork(user, 'Block works')
   const popup = within(screen.getByRole('dialog', { name: 'Block works' }))
   expect(popup.getByText('Use red bricks')).toBeVisible()
@@ -240,6 +240,22 @@ describe('deadline field', () => {
     await user.click(screen.getByRole('button', { name: 'Back' }))
     expect(data.actions.setDeadline).toHaveBeenCalledOnce()
   })
+  test.each(['20261-05-01', '0026-05-01'])('the year in %s is refused, and says so', async (value) => {
+    const { data, input, toast } = await field()
+    input.type = 'text' // the date box of the test browser refuses five digits by itself; Chrome does not
+    fireEvent.change(input, { target: { value } })
+    fireEvent.blur(input)
+    expect(data.actions.setDeadline).not.toHaveBeenCalled()
+    expect(toast).toHaveBeenCalledWith('Not saved: check the year of this date')
+  })
+  test('a refused date says why and keeps the old one', async () => {
+    const { data, input, toast } = await field()
+    data.actions.setDeadline.mockImplementation(() => { throw new Error('why') })
+    fireEvent.change(input, { target: { value: '2026-12-20' } })
+    fireEvent.blur(input)
+    expect(toast).toHaveBeenCalledWith('why')
+    expect(input).toHaveValue('')
+  })
   test('someone else’s update does not replace what is being typed', async () => {
     const { data, input, rerender } = await field()
     fireEvent.change(input, { target: { value: '2026-12-20' } })
@@ -294,4 +310,14 @@ test('one work with two late steps is one overdue work', () => {
   for (const i of [2, 3]) data.works.p[i] = { ...data.works.p[i], done: false, start: '2019-12-01', deadline: '2020-01-01' }
   show(ui, data)
   expect(screen.getByText('Overdue:').parentElement).toHaveTextContent('Overdue: 1 work past the deadline.')
+})
+test('a work belongs to who has the open steps, not to who did the finished ones', () => {
+  const data = makeData()
+  const group = () => screen.getByRole('button', { name: /^Plastering/ }).closest('.grp').querySelector('h3').textContent
+  const { rerender } = show(ui, data)
+  expect(group()).toBe('Not assigned yet 1')
+  data.works.p[3] = { ...data.works.p[3], contractorIds: ['c2'] }
+  rerender(ui, { ...data })
+  expect(group()).toBe('In progress 1')
+  expect(screen.getByRole('button', { name: /^Plastering/ })).toHaveTextContent(/^PlasteringBob Roy$/)
 })

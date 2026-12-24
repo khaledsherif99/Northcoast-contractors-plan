@@ -15,8 +15,8 @@ export function NewContractor({ start = '', onAdded, onCancel }) {
   const enter = (e) => e.key === 'Enter' && add()
   return (
     <div className="cpn" role="group" aria-label="New contractor">
-      <label className="fl"><span>Name</span><input dir="auto" maxLength={100} autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={enter} /></label>
-      <label className="fl"><span>Scope of work</span><input dir="auto" maxLength={200} placeholder="e.g. Plastering and painting" value={scope} onChange={(e) => setScope(e.target.value)} onKeyDown={enter} /></label>
+      <label className="fl"><span>Name</span><input data-unsent dir="auto" maxLength={100} autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={enter} /></label>
+      <label className="fl"><span>Scope of work</span><input data-unsent dir="auto" maxLength={200} placeholder="e.g. Plastering and painting" value={scope} onChange={(e) => setScope(e.target.value)} onKeyDown={enter} /></label>
       <div className="cpf">
         <button className="send" type="button" onClick={add}>Add contractor</button>
         <button className="lk" type="button" onClick={onCancel}>Cancel</button>

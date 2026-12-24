@@ -32,3 +32,10 @@ test('says so when nothing counts', () => {
   start(data)
   expect(screen.getByText('Nothing counts towards progress.')).toBeVisible()
 })
+test('a work removed from every unit takes no share', () => {
+  const data = makeData()
+  data.trades.p.push({ id: 'old', name: 'Removed', weight: 10, order: 3 })
+  start(data)
+  expect(screen.queryByLabelText('Removed')).toBeNull()
+  expect(screen.getAllByTestId('share').map((e) => e.textContent)).toEqual(['30%', '50%', '20%'])
+})

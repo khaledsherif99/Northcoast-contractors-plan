@@ -6,9 +6,12 @@ export const STAGES = [['prep', 'Preparation On Site', 'On site'], ['sub', 'Subm
 // invoices made before the checklist had one status instead
 const OLD = { finished: 'prep', submitted: 'sub', approved: 'appr' }
 
+/** False for an invoice that only has the old status. */
+export const hasStages = (invoice) => STAGES.some(([id]) => typeof invoice[id] === 'boolean')
+
 /** {prep, sub, appr}: true for each stage done, also for an invoice that only has the old status. */
 export function stagesOf(invoice) {
-  const own = STAGES.some(([id]) => typeof invoice[id] === 'boolean')
+  const own = hasStages(invoice)
   return Object.fromEntries(STAGES.map(([id]) => [id, own ? invoice[id] === true : OLD[invoice.status] === id]))
 }
 

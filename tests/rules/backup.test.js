@@ -66,3 +66,12 @@ test('a restore that stopped halfway can be run again', async () => {
   await restoreAll(admin(), backup, people.admin, () => {})
   expect(sorted(await exportAll(admin()))).toEqual(sorted(backup))
 })
+test('people who got a new password since the backup can still sign in after it', async () => {
+  const backup = await exportAll(admin())
+  await setDoc(doc(admin(), 'members', people.manager), { uid: 'new-account', name: 'Manager', role: 'supervisor', active: true })
+  await deleteDoc(doc(admin(), 'members', people.otherManager))
+  await restoreAll(admin(), backup, people.admin, () => {})
+  const entry = async (email, uid) => (await getDoc(doc(dbFor(env, email, { uid }), 'members', email))).data()
+  expect(await entry(people.manager, 'new-account')).toMatchObject({ uid: 'new-account', role: 'manager' }) // the role comes from the file
+  expect(await entry(people.otherManager)).toMatchObject({ uid: 'uid-' + people.otherManager })
+})

@@ -55,11 +55,20 @@ export function navigate(projectId, tab = 'plan') {
   tell()
 }
 
+/** null for a damaged address, which opens Home */
+const decoded = (text) => {
+  try {
+    return decodeURIComponent(text)
+  } catch {
+    return null
+  }
+}
+
 export function useRoute() {
   const hash = useSyncExternalStore((fn) => {
     listeners.add(fn)
     return () => listeners.delete(fn)
   }, () => wanted)
   const [, projectId, tab] = hash.split('/')
-  return { projectId: projectId ? decodeURIComponent(projectId) : null, tab: tab || 'plan' }
+  return { projectId: projectId ? decoded(projectId) : null, tab: tab || 'plan' }
 }
