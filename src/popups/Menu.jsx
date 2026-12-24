@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { useData, useRun, useSession, useToast } from '../data/contexts.js'
+import { useData, useSession, useToast } from '../data/contexts.js'
 import { inCalendar, toIcs } from '../logic/ics.js'
 import ConfirmButton from '../ui/ConfirmButton.jsx'
+import { DatesBack, useClearDates } from '../ui/clearDates.jsx'
 import { DailyItem } from '../ui/daily.jsx'
 import { download } from '../ui/download.js'
 import { navigate } from '../ui/history.js'
@@ -10,12 +11,12 @@ import { useOpen } from './open.js'
 
 /** section: 'project' | 'app' | 'account', one for each button in the top bar */
 export default function Menu({ section, projectId, onClose }) {
-  const { member, roles, projects, works, trades, units, contractors, can, actions, waiting } = useData()
+  const { member, roles, projects, works, trades, units, contractors, can, waiting } = useData()
   const { signOut } = useSession()
   const open = useOpen()
-  const run = useRun()
   const toast = useToast()
   const [leaving, setLeaving] = useState(false)
+  const clearDates = useClearDates(projectId)
   const project = projects.find((p) => p.id === projectId)
   const may = (rule) => project && can.may(rule, projectId)
   const item = (label, name, note, className = 'mi') => <button className={className} type="button" aria-label={label} onClick={() => open(name, { projectId })}>{label}{note && <span>{note}</span>}</button>
@@ -38,8 +39,9 @@ export default function Menu({ section, projectId, onClose }) {
           <div className="blk">
           {may('dates') && (
             <ConfirmButton className="mi risk" label="Reset all dates" confirmLabel={`Tap again to reset every date in ${project.name}`}
-              onConfirm={() => run(() => actions.clearDates(projectId, works[projectId])) && onClose()} />
+              onConfirm={() => clearDates(works[projectId]) && onClose()} />
           )}
+          {may('dates') && <DatesBack projectId={projectId} className="mi" />}
           {may('deleteProjects') && item('Delete project', 'deleteProject', '', 'mi risk')}
           </div>
         </>

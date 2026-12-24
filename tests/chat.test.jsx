@@ -1,5 +1,5 @@
 import { screen } from '@testing-library/react'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import Chat from '../src/popups/Chat.jsx'
 import History from '../src/popups/History.jsx'
 import { makeData, show } from './helpers.jsx'
@@ -34,13 +34,13 @@ test('history names the person and the project, even a deleted one', () => {
   expect(screen.getByText('Zed · Alpha · just now')).toBeVisible()
   expect(screen.getByText('Zed · just now')).toBeVisible()
 })
-test('new messages keep working when the browser’s scrolling returns a promise', () => {
-  Element.prototype.scrollIntoView = () => Promise.resolve()
-  try {
-    const { rerender } = show(<Chat onClose={() => {}} />)
-    rerender(<Chat onClose={() => {}} />, makeData({ useChat: () => messages }))
-    expect(screen.getByText('hello')).toBeVisible()
-  } finally {
-    delete Element.prototype.scrollIntoView
-  }
+test('the chat opens at the newest message, and goes to one that comes', () => {
+  const height = vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(5000)
+  const { rerender } = show(<Chat onClose={() => {}} />, makeData({ useChat: () => messages }))
+  const box = screen.getByRole('dialog').querySelector('.modal-content')
+  expect(box.scrollTop).toBe(5000)
+  height.mockReturnValue(5100)
+  rerender(<Chat onClose={() => {}} />, makeData({ useChat: () => [messages[1], { ...messages[0], id: '3' }] })) // as many as before: the list has a limit
+  expect(box.scrollTop).toBe(5100)
+  height.mockRestore()
 })

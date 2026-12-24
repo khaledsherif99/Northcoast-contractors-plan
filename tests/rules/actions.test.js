@@ -47,9 +47,12 @@ test('a later deadline raises the postponed count', async () => {
   s.actions.setDeadline('p1', s.state.works.p1[0], '2026-12-25')
   await s.settle()
   expect(s.state.works.p1[0]).toMatchObject({ deadline: '2026-12-25', postponed: 1 })
-  s.actions.clearDates('p1', s.state.works.p1)
+  const items = s.actions.clearDates('p1', s.state.works.p1)
   await s.settle()
   expect(s.state.works.p1[0]).toMatchObject({ deadline: null, start: null, postponed: 0 })
+  expect(s.actions.restoreDates('p1', items)).toBe(1)
+  await s.settle()
+  expect(s.state.works.p1[0]).toMatchObject({ deadline: '2026-12-25', start: null, postponed: 1 })
 })
 test('the first new step keeps the contractor and dates, and reopens the category', async () => {
   const s = await open()

@@ -21,7 +21,7 @@ export default function Toasts({ children }) {
         {list.map((t) => (
           <div className="tst" key={t.id}>
             {t.text}
-            {t.action && <button type="button" onClick={t.action.run}>{t.action.label}</button>}
+            {t.action && <button type="button" onClick={() => { t.close(); t.action.run() }}>{t.action.label}</button>}
             <button type="button" aria-label="Dismiss" onClick={t.close}>×</button>
           </div>
         ))}

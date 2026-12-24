@@ -24,12 +24,13 @@ export function Messages({ list, canDelete, onDelete }) {
 export default function Comments({ projectId, unitId, tradeId, list }) {
   const { member, can, actions } = useData()
   useSeen(list)
+  const draft = [member.id, projectId, unitId, tradeId].join('/')
   return (
     <>
       <Messages list={list} canDelete={(m) => can.admin || m.by === member.id} onDelete={(m) => actions.deleteComment(projectId, m)} />
       {!list.length && !can.may('comment', projectId) && <p className="empty">Nothing written yet.</p>}
       {can.may('comment', projectId) && (
-        <AddRow label="Comment" placeholder={`Write a ${tradeId ? 'comment' : 'note'} as ${member.name}`} button="Send" maxLength={500}
+        <AddRow key={draft} draft={draft} label="Comment" placeholder={`Write a ${tradeId ? 'comment' : 'note'} as ${member.name}`} button="Send" maxLength={500}
           onAdd={(text) => void actions.addComment(projectId, { unitId, tradeId, text })} />
       )}
     </>

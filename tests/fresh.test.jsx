@@ -78,7 +78,7 @@ test('opening the chat or the notes marks them, opening the unit does not', asyn
   await user.click(screen.getByRole('button', { name: /^Notes/ }))
   expect(data.markSeen.mock.lastCall[0].map((m) => m.id)).toEqual(['n'])
   show(<Chat onClose={() => {}} />, data)
-  expect(data.markSeen).toHaveBeenLastCalledWith(chat)
+  expect(data.markSeen).toHaveBeenLastCalledWith([...chat, ...data.newChat]) // also what is too old for the list
 })
 test('messages that come while the app is in the background stay new', () => {
   const hidden = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')

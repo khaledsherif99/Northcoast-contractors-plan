@@ -17,6 +17,12 @@ export function dueStatus(work, today) {
   return left < 0 ? 'late' : left <= 3 ? 'soon' : null
 }
 
+const undated = (work) => !work.start && !work.deadline && !work.postponed
+
+/** What clearing dates took away, and of that what can come back: a work that has a date again keeps its new one. */
+export const datesOf = (works) => works.filter((w) => !undated(w)).map(({ id, start, deadline, postponed }) => ({ id, start, deadline, postponed }))
+export const datesBack = (works, items) => items.filter((i) => works.some((w) => w.id === i.id && undated(w)))
+
 /** "5 min ago" for a Firestore time; a time not yet given by the server counts as now. */
 export function ago(time, now = Date.now()) {
   const s = time ? (now - time.toMillis()) / 1000 : 0

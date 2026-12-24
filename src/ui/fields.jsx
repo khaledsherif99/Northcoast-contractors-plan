@@ -39,13 +39,18 @@ export function DateInput({ label, value, onSave }) {
   )
 }
 
-/** One line of text and a button. Keeps the text when onAdd returns false. */
-export function AddRow({ label, placeholder, button = '+ Add', onAdd, maxLength = 100 }) {
-  const [text, setText] = useState('')
+/** One line of text and a button. Keeps the text when onAdd returns false.
+ * draft: a name to keep unsent text under, so that closing the popup does not lose it. */
+export function AddRow({ label, placeholder, button = '+ Add', onAdd, maxLength = 100, draft }) {
+  const [text, setState] = useState(() => (draft && sessionStorage.getItem('np_draft/' + draft)) || '')
+  const setText = (value) => {
+    setState(value)
+    if (draft) sessionStorage.setItem('np_draft/' + draft, value)
+  }
   const add = () => text.trim() && onAdd(text.trim()) !== false && setText('')
   return (
     <div className="addrow">
-      <input data-unsent dir="auto" aria-label={label} placeholder={placeholder} maxLength={maxLength} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} />
+      <input data-unsent={draft ? undefined : true} dir="auto" aria-label={label} placeholder={placeholder} maxLength={maxLength} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} />
       <button className="send" type="button" onClick={add}>{button}</button>
     </div>
   )

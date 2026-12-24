@@ -3,7 +3,7 @@ import {
 } from 'firebase/firestore'
 import { RULES } from '../logic/access.js'
 import { alive, replaced, sameIds } from '../logic/contractors.js'
-import { todayIso } from '../logic/dates.js'
+import { datesBack, datesOf, todayIso } from '../logic/dates.js'
 import { MAX_SUBS, moved, named, planEverywhere, planUndo, same } from '../logic/everywhere.js'
 import { hasStages, STAGES, stagesOf } from '../logic/invoices.js'
 import { planMasterUndo, stateOf } from '../logic/masterUndo.js'
@@ -148,12 +148,21 @@ export function makeActions({ db, member, data, onCommit }) {
       if (list.length) save(p, `contractor of ${row.name} · ${unitName(p, list[0].unitId)}: ${contractorNames(contractorIds)}`, (b) =>
         list.forEach((s) => b.update(inside(p, 'works', s.id), { contractorIds, ...stamp() })))
     },
+    /** Returns what restoreDates needs. */
     clearDates(p, works) {
       const units = new Set(works.map((w) => w.unitId))
       const what = works.length === 1 ? where(p, works[0]) : units.size === 1 ? unitName(p, works[0].unitId) : 'the whole project'
-      const set = works.filter((w) => w.start || w.deadline || w.postponed)
-      saveAll(p, `cleared dates of ${what}`, set, (b, w) =>
-        b.update(inside(p, 'works', w.id), { start: null, deadline: null, postponed: 0, ...stamp() }))
+      const items = datesOf(works)
+      saveAll(p, `cleared dates of ${what}`, items, (b, { id }) =>
+        b.update(inside(p, 'works', id), { start: null, deadline: null, postponed: 0, ...stamp() }))
+      return items
+    },
+    /** Returns how many got their dates back. */
+    restoreDates(p, items) {
+      const back = datesBack(worksOf(p), items)
+      saveAll(p, `put back the cleared dates of ${back.length} work${back.length === 1 ? '' : 's'}`, back, (b, { id, ...dates }) =>
+        b.update(inside(p, 'works', id), { ...dates, ...stamp() }))
+      return back.length
     },
 
     addWork(p, unit, text) {

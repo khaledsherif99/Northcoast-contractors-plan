@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useData } from '../data/contexts.js'
-import { mainContractor } from '../logic/contractors.js'
+import { mainContractor, shortName } from '../logic/contractors.js'
 import { todayIso } from '../logic/dates.js'
 import { buildRows, currentOf, percentOf, unitFlags, unitProgress, usedTrades } from '../logic/progress.js'
 
@@ -15,8 +15,8 @@ export function fillFor(rows, { trade, mode, contractors, mains, names = true })
     if (row.done) return { color: DONE, label: 'done' }
     const now = currentOf(row)
     if (!names && now.length) return { color: ACTIVE, label: 'active' }
-    const name = contractors.find((c) => c.id === now[0])?.name
-    return name ? { color: ACTIVE, label: name.split(' ')[0] } : { color: OPEN, label: '—' }
+    const people = contractors.filter((c) => now.includes(c.id))
+    return people.length ? { color: ACTIVE, label: shortName(people[0], contractors) + (people.length > 1 ? ` +${people.length - 1}` : '') } : { color: OPEN, label: '—' }
   }
   const percent = percentOf(unitProgress(rows))
   const label = percent + '%'
@@ -115,7 +115,7 @@ export default function PlanView({ project, onUnit, selected }) {
                 >
                   <rect x={x} y={y} width={w} height={h} rx={size / 4} style={{ fill: color }} strokeDasharray={unit.mock ? '5 3' : undefined} />
                   <text x={x + w / 2} y={y + h / 2 - 2} style={{ fontSize: size }}>{unit.label}</text>
-                  <text x={x + w / 2} y={y + h / 2 + size + 2} style={{ fontSize: size * 0.92 }}>{label}</text>
+                  <text x={x + w / 2} y={y + h / 2 + size + 2} style={{ fontSize: Math.min(size * 0.92, (w * 1.55) / label.length) }}>{label}</text>
                   {marked && (
                     <g>
                       <circle cx={x + w - radius - 2} cy={y + radius + 2} r={radius} fill="#8a4b00" stroke="#fff" strokeWidth="2" />

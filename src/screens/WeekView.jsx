@@ -2,11 +2,13 @@ import { useData } from '../data/contexts.js'
 import { todayIso } from '../logic/dates.js'
 import { listWorks } from '../logic/followUp.js'
 import { PROBLEM } from '../logic/progress.js'
+import { DatesBack, useClearDates } from '../ui/clearDates.jsx'
 import ConfirmButton from '../ui/ConfirmButton.jsx'
 import { days } from '../ui/Tags.jsx'
 
 export default function WeekView({ projectId, onUnit }) {
-  const { works, trades, units, contractors, can, actions } = useData()
+  const { works, trades, units, contractors, can } = useData()
+  const clearDates = useClearDates(projectId)
   const today = todayIso()
   const list = listWorks(projectId, { works, trades, units, contractors }, today)
   const sections = [
@@ -29,8 +31,9 @@ export default function WeekView({ projectId, onUnit }) {
         </section>
       ))}
       {sections.length > 0 && can.may('dates', projectId) && (
-        <ConfirmButton className="lk" label="Reset all dates and problems" onConfirm={() => actions.clearDates(projectId, works[projectId])} />
+        <ConfirmButton className="lk" label="Reset all dates and problems" onConfirm={() => clearDates(works[projectId])} />
       )}
+      {can.may('dates', projectId) && <DatesBack projectId={projectId} />}
     </section>
   )
 }

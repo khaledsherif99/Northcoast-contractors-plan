@@ -3,6 +3,7 @@ import { useData, useRun } from '../data/contexts.js'
 import { differs, namesOf, sameIds } from '../logic/contractors.js'
 import { todayIso } from '../logic/dates.js'
 import { buildRows, currentOf, percentOf, PROBLEM, unitProgress } from '../logic/progress.js'
+import { useClearDates } from '../ui/clearDates.jsx'
 import ConfirmButton from '../ui/ConfirmButton.jsx'
 import NewCount from '../ui/NewCount.jsx'
 import ContractorPick from '../ui/ContractorPick.jsx'
@@ -59,6 +60,7 @@ export default function Unit({ projectId, unitId, onGo, onClose }) {
   const [filter, setFilter] = useState('All')
   useEffect(() => setPicking(null), [unitId])
   const run = useRun()
+  const clearDates = useClearDates(projectId)
   const p = projectId
   const comments = useComments(p, unitId) ?? []
   const project = projects.find((x) => x.id === p)
@@ -150,7 +152,7 @@ export default function Unit({ projectId, unitId, onGo, onClose }) {
         <button className="chip" type="button" onClick={() => setInner({ name: 'team' })}>Team</button>
         {can.may('seeComments', p) && <button className="chip" type="button" onClick={() => setInner({ name: 'notes' })}>Notes{notes.length > 0 && ` (${notes.length})`}<NewCount n={newOn(null)} /></button>}
         {mayEdit && <button className="chip" type="button" onClick={() => setInner({ name: 'edit' })}>Edit {mayEdit}</button>}
-        {can.may('dates', p) && rows.length > 0 && <ConfirmButton key={unitId} className="lk" label={`Reset dates of ${unit.title}`} onConfirm={() => actions.clearDates(p, works[p].filter((w) => w.unitId === unitId))} />}
+        {can.may('dates', p) && rows.length > 0 && <ConfirmButton key={unitId} className="lk" label={`Reset dates of ${unit.title}`} onConfirm={() => clearDates(works[p].filter((w) => w.unitId === unitId))} />}
       </div>
       {row && <Work projectId={p} unit={unit} row={row} comments={on(row.tradeId)} blocked={inner.blocked} onClose={close}
         list={inner.order.map((id) => rows.find((r) => r.tradeId === id)).filter(Boolean).map((r) => ({ id: r.tradeId, title: r.name, label: r.name }))} onGo={(tradeId) => setInner({ ...inner, tradeId, blocked: false })} />}

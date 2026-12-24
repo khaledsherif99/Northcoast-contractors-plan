@@ -34,12 +34,22 @@ test('from one work to the next, in the order the unit shows them', async () => 
   await user.keyboard('{ArrowRight}')
   expect(title()).toBe('Block works')
 })
-test('what was typed and not sent keeps the work open', async () => {
+beforeEach(() => sessionStorage.clear())
+test('what was typed and not added keeps the work open', async () => {
   const { user, toast } = await open()
-  await user.type(screen.getByLabelText('Comment'), 'call the engineer')
+  await user.type(screen.getByLabelText('Add step'), 'Second coat')
   swipe(screen.getByText('Plastering', { selector: 'h2' }), -200)
   expect(title()).toBe('Plastering')
   expect(toast).toHaveBeenCalledWith('Add or clear what you typed first')
+  expect(screen.getByLabelText('Add step')).toHaveValue('Second coat')
+})
+test('an unsent comment waits on its own work, so it does not stop the swipe', async () => {
+  const { user } = await open()
+  await user.type(screen.getByLabelText('Comment'), 'call the engineer')
+  swipe(screen.getByText('Plastering', { selector: 'h2' }), -200)
+  expect(title()).toBe('Block works')
+  expect(screen.getByLabelText('Comment')).toHaveValue('')
+  swipe(screen.getByText('Block works', { selector: 'h2' }), 200)
   expect(screen.getByLabelText('Comment')).toHaveValue('call the engineer')
 })
 test('a name being edited is saved on the work it belongs to', async () => {

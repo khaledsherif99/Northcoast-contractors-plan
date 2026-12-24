@@ -1,6 +1,20 @@
 /** A deleted contractor stays in the list, so finished steps still show the name. These can be chosen. */
 export const alive = (contractors) => contractors.filter((c) => !c.deleted)
 export const namesOf = (ids, contractors) => ids.map((id) => contractors.find((c) => c.id === id)?.name).filter(Boolean).join(' & ')
+
+const parts = (name) => {
+  const [first, ...rest] = name.trim().split(/\s+/)
+  return { first, rest: rest.join(' ').replace(/^(el|al)[ -]+(?=.)/i, '') }
+}
+/** The first name; with as many letters of the rest as it takes when others share it: "Ahmed K." */
+export function shortName(contractor, contractors) {
+  const { first, rest } = parts(contractor.name)
+  const others = contractors.filter((c) => c.id !== contractor.id).map((c) => parts(c.name)).filter((o) => o.first.toLowerCase() === first.toLowerCase()).map((o) => o.rest.toLowerCase())
+  if (!others.length || !rest) return first
+  let n = 1
+  while (n < rest.length && others.some((o) => o.startsWith(rest.slice(0, n).toLowerCase()))) n++
+  return `${first} ${rest.slice(0, n).trim()}${n < rest.length ? '.' : ''}`
+}
 export const sameIds = (a = [], b = []) => a.length === b.length && a.every((id) => b.includes(id))
 export const replaced = (ids, id, next) => [...new Set(ids.flatMap((x) => (x === id ? next : [x])))]
 

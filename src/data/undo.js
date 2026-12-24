@@ -18,5 +18,6 @@ export function createUndo(storage, memberId, projectId) {
     }
     return list()
   }
-  return { list, add: (entry) => save([entry, ...list()]), drop: () => save(list().slice(1)) }
+  // at: when it was added, for those that keep it
+  return { list, remove: (at) => save(list().filter((e) => e.at !== at)), add: (entry) => save([entry, ...list()]), drop: () => save(list().slice(1)) }
 }

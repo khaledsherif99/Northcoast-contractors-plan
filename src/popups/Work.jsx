@@ -3,6 +3,7 @@ import { useData, useRun, useToast } from '../data/contexts.js'
 import { daysLeft, started, startsIn, todayIso } from '../logic/dates.js'
 import { namesOf } from '../logic/contractors.js'
 import { hasIr, stepShare, subsOf } from '../logic/progress.js'
+import { useClearDates } from '../ui/clearDates.jsx'
 import { AddRow, ContractorInput, DateInput, SavedInput } from '../ui/fields.jsx'
 import { Chevron } from '../ui/icons.jsx'
 import Popup from '../ui/Popup.jsx'
@@ -16,6 +17,7 @@ function Fields({ projectId, work }) {
   const { contractors, actions, can } = useData()
   const run = useRun()
   const toast = useToast()
+  const clearDates = useClearDates(projectId)
   const p = projectId
   const assign = can.may('assign', p)
   const dates = can.may('dates', p)
@@ -41,7 +43,7 @@ function Fields({ projectId, work }) {
         </div>
       )}
       {dates && (work.start || work.deadline || work.postponed > 0) && (
-        <button className="lk" type="button" onClick={() => actions.clearDates(p, [work])}>Clear start, deadline and postponed count</button>
+        <button className="lk" type="button" onClick={() => clearDates([work])}>Clear start, deadline and postponed count</button>
       )}
     </>
   )
