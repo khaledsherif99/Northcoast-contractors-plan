@@ -6,6 +6,7 @@ import { POPUPS } from './popups/index.js'
 import { OpenContext } from './popups/open.js'
 import { todayIso } from './logic/dates.js'
 import ConfirmButton from './ui/ConfirmButton.jsx'
+import { useKeepDaily } from './ui/daily.jsx'
 import Crash from './ui/Crash.jsx'
 import Home from './screens/Home.jsx'
 import Invoices from './screens/Invoices.jsx'
@@ -20,6 +21,7 @@ import Update from './ui/Update.jsx'
 
 export function Main() {
   const { projects, can } = useData()
+  useKeepDaily()
   const { projectId, tab } = useRoute()
   const [popup, setPopup] = useState(null)
   const [draft, setDraft] = useState(null) // of the master plan; here, so that looking at another screen does not lose it

@@ -14,6 +14,7 @@ export const app = initializeApp(
         authDomain: env.VITE_FIREBASE_AUTH_DOMAIN,
         projectId: env.VITE_FIREBASE_PROJECT_ID,
         appId: env.VITE_FIREBASE_APP_ID,
+        messagingSenderId: env.VITE_FIREBASE_APP_ID?.split(':')[1], // the project's number, for notifications
       },
 )
 export const auth = getAuth(app)

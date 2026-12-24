@@ -282,6 +282,13 @@ service cloud.firestore {
     match /gmails/{id} {
       allow read, write: if admin();
     }
+    // who gets the daily notification: each id is the address of one phone or browser, which only that device knows,
+    // so the next person on it may take it over
+    match /devices/{address} {
+      allow create, update: if request.resource.data.keys().hasOnly(['by', 'at']) && request.resource.data.by == email()
+        && request.resource.data.at == request.time && active();
+      allow delete: if (resource == null || mine()) && active();
+    }
     match /log/{id} {
       allow get: if (resource == null || mine()) && active();
       allow list: if mine() && active();

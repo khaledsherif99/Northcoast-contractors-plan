@@ -8,6 +8,7 @@ import { checkCounts, VO_CHECKS } from '../logic/vo.js'
 import { useOpen } from '../popups/open.js'
 import { navigate } from '../ui/history.js'
 import { askUnit } from '../ui/openUnit.js'
+import { DailyChip } from '../ui/daily.jsx'
 import { InstallButton } from '../ui/install.jsx'
 
 function Card({ project, index }) {
@@ -113,6 +114,7 @@ export default function Home() {
           <div><div className="sub">Welcome</div><h1 dir="auto">{member.name}</h1></div>
           <div className="hha">
             <InstallButton />
+            <DailyChip />
             {can.may('addProjects') && <button className="chip" type="button" onClick={() => open('newProject')}>+ Add project</button>}
           </div>
         </div>

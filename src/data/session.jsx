@@ -4,6 +4,7 @@ import { clearIndexedDbPersistence, doc, getDocFromServer, onSnapshot, terminate
 import { auth, db } from './firebase.js'
 import { createOutbox, settleOutbox } from './outbox.js'
 import { SEEN } from './useAccess.js'
+import { turnOff } from './push.js'
 import { SessionContext } from './contexts.js'
 
 const NOTICE = 'np_notice'
@@ -14,6 +15,7 @@ const CLEAR = 'np_clear'
 // Signs out and removes the project data stored on this device
 async function leave(notice) {
   if (notice) sessionStorage.setItem(NOTICE, notice)
+  await turnOff()
   localStorage.removeItem(WAS_IN)
   localStorage.removeItem('np_outbox')
   localStorage.removeItem(SEEN)

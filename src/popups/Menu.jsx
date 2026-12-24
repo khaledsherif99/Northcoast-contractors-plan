@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useData, useRun, useSession, useToast } from '../data/contexts.js'
 import { inCalendar, toIcs } from '../logic/ics.js'
 import ConfirmButton from '../ui/ConfirmButton.jsx'
+import { DailyItem } from '../ui/daily.jsx'
 import { download } from '../ui/download.js'
 import { navigate } from '../ui/history.js'
 import Popup from '../ui/Popup.jsx'
@@ -62,6 +63,7 @@ export default function Menu({ section, projectId, onClose }) {
       {section === 'account' && (
         <div className="blk">
           <div className="lgi first"><b dir="auto">{member.name}</b><span className="role">{roles.find((r) => r.id === member.role)?.name}</span><small>{member.id}</small></div>
+          <DailyItem />
           <button className="mi" type="button" onClick={() => (waiting ? setLeaving(true) : signOut())}>Sign out</button>
         </div>
       )}

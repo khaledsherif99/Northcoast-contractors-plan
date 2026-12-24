@@ -10,7 +10,7 @@ export default defineConfig({
       filename: 'sw.js', // the old page's file name, so phones that have it get this one
       registerType: 'prompt',
       manifestFilename: 'manifest.json',
-      workbox: { globPatterns: ['**/*.{js,css,html,png,woff2}'], cleanupOutdatedCaches: true },
+      workbox: { globPatterns: ['**/*.{js,css,html,png,woff2}'], cleanupOutdatedCaches: true, importScripts: ['push.js'] },
       manifest: {
         // opened from the Home Screen it looks like an app: no browser bar
         id: './', name: 'SCAS Residential', short_name: 'SCAS', description: 'Construction progress, invoices and VO for SCAS Residential projects',
