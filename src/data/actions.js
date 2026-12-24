@@ -110,7 +110,10 @@ export function makeActions({ db, member, data, onCommit }) {
   }
 
   return {
-    setDone: (p, w, done) => saveWork(p, w, `${done ? 'marked done' : 'reopened'}: ${where(p, w)}`, { done }),
+    setDone(p, w, done) {
+      notApproved(w)
+      saveWork(p, w, `${done ? 'marked done' : 'reopened'}: ${where(p, w)}`, { done })
+    },
     // approved means it was submitted; taking back the submission takes back the approval
     setIr(p, w, key, value) {
       const approved = key === 'irApproved'
@@ -325,12 +328,15 @@ export function makeActions({ db, member, data, onCommit }) {
       return plan
     },
     removeStep(p, w) {
+      notApproved(w)
       const alone = !worksOf(p).some((x) => x.id !== w.id && x.unitId === w.unitId && x.tradeId === w.tradeId)
       if (alone) return saveWork(p, w, `removed step: ${where(p, w)}`, { step: '', done: false, ...(w.subs && { subs: deleteField(), subDone: deleteField() }), ...((w.irSubmitted || w.irApproved) && { irSubmitted: false, irApproved: false }) })
       save(p, `removed step: ${where(p, w)}`, (b) => b.delete(inside(p, 'works', w.id)))
     },
-    removeCategory: (p, unit, row) =>
-      save(p, `removed work: ${row.name} · ${unit.title}`, (b) => row.steps.forEach((s) => b.delete(inside(p, 'works', s.id)))),
+    removeCategory(p, unit, row) {
+      row.steps.forEach(notApproved)
+      save(p, `removed work: ${row.name} · ${unit.title}`, (b) => row.steps.forEach((s) => b.delete(inside(p, 'works', s.id))))
+    },
     renameTrade(p, trade, text) {
       const name = free(named(text), tradesOf(p).filter((t) => t.id !== trade.id))
       save(p, `renamed ${trade.name} to ${name}`, (b) => b.update(inside(p, 'trades', trade.id), { name }))

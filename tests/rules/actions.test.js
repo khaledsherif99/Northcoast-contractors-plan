@@ -178,7 +178,7 @@ test('someone allowed to add projects creates a large one, with themselves on it
   const units = Array.from({ length: 100 }, (_, i) => ({ label: 'V' + i, rect: { x: 0, y: 0, w: 9, h: 9 } }))
   const id = actions.createProject({
     project: { name: 'Big', description: '', unitWord: 'villa', planWidth: 700, planHeight: 300 },
-    image: 'data:x', units, tradeNames: ['A', 'B', 'C', 'D', 'E'],
+    image: 'data:image/jpeg;base64,eA==', units, tradeNames: ['A', 'B', 'C', 'D', 'E'],
   })
   await Promise.all(commits)
   expect((await getDoc(doc(db, 'projects', id))).data()).toMatchObject({ createdBy: people.manager, people: [people.manager] })
@@ -319,6 +319,9 @@ test('removing the only step clears its IR, so a new First fix starts clean', as
   s.actions.renameStep('p1', s.state.works.p1[0], 'Fix one')
   await s.settle()
   expect(s.state.works.p1[0]).toMatchObject({ step: 'Fix one', done: true })
+  expect(() => s.actions.removeStep('p1', s.state.works.p1[0])).toThrow('Take back the IR approval first')
+  s.actions.setIr('p1', s.state.works.p1[0], 'irApproved', false)
+  await s.settle()
   s.actions.removeStep('p1', s.state.works.p1[0])
   await s.settle()
   expect(s.state.works.p1[0]).toMatchObject({ step: '', done: false, irSubmitted: false, irApproved: false })

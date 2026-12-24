@@ -34,7 +34,7 @@ export default function EditSteps({ projectId, unit, row }) {
           <div className="eds" role="group" aria-label={'Edit ' + step.step} key={step.id}>
             {maySteps ? (
               <Line label="Step name" name={step.step} first={i === 0} last={i === row.steps.length - 1}
-                onRename={(name) => run(() => actions.renameStep(p, step, name))} onMove={(by) => actions.moveStep(p, row, step, by)} onRemove={() => actions.removeStep(p, step)} />
+                onRename={(name) => run(() => actions.renameStep(p, step, name))} onMove={(by) => actions.moveStep(p, row, step, by)} onRemove={() => run(() => actions.removeStep(p, step))} />
             ) : <b dir="auto">{step.step}</b>}
             {maySubs && (
               <div className="subs">

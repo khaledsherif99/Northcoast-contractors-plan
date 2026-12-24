@@ -82,7 +82,7 @@ export default function Unit({ projectId, unitId, onGo, onClose }) {
 
   // the order on the screen now: a tick may move a work to another group, and must not change what comes next
   const openWork = (tradeId, blocked) => setInner({ name: 'work', tradeId, blocked, order: GROUPS.flatMap(([, belongs]) => shown.filter(belongs)).map((r) => r.tradeId) })
-  const tick = (r) => (r.hasSteps ? openWork(r.tradeId, !r.done) : actions.setDone(p, r.steps[0], !r.done))
+  const tick = (r) => (r.hasSteps ? openWork(r.tradeId, !r.done) : run(() => actions.setDone(p, r.steps[0], !r.done)))
 
   return (
     <Popup title={unit.title} subtitle={`${percent}% done · ${rows.filter((r) => r.done).length} of ${rows.length} works`} onClose={onClose} sheet wide>

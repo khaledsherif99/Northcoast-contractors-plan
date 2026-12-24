@@ -80,7 +80,7 @@ function Step({ projectId, work, tradeName }) {
   const subs = subsOf(work)
   const mayTick = can.may('tick', projectId)
   // with sub-steps, their ticks finish it
-  const tick = () => (subs.length ? setOpen(true) : actions.setDone(projectId, work, !work.done))
+  const tick = () => (subs.length ? setOpen(true) : run(() => actions.setDone(projectId, work, !work.done)))
   return (
     <div className={'stpc' + (open ? ' open' : '')} role="group" aria-label={work.step}>
       <div className="rr">

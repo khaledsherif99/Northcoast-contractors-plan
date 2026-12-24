@@ -71,7 +71,7 @@ onlyFor('delete a project', ['admin'], (db) => deleteDoc(doc(db, 'projects/p1'))
 onlyFor('rename a project', ['admin', 'manager'], (db) => updateDoc(doc(db, 'projects/p1'), { name: 'Uno' }))
 onlyFor('choose who is on a project', ['admin'], (db, who) => updateDoc(doc(db, 'projects/p1'), { people: [people[who]] }))
 
-onlyFor('change a photo', ['admin', 'manager'], (db) => setDoc(doc(db, 'projects/p1/images/photo1'), { data: 'y' }))
+onlyFor('change a photo', ['admin', 'manager'], (db) => setDoc(doc(db, 'projects/p1/images/photo1'), { data: 'data:image/jpeg;base64,eQ==' }))
 onlyFor('change a unit', ['admin', 'manager'], (db) => updateDoc(doc(db, 'projects/p1/units/u1'), { pm: ['Z'] }))
 onlyFor('change a weight', ['admin', 'manager'], (db) => updateDoc(doc(db, 'projects/p1/trades/t1'), { weight: 4 }))
 
@@ -112,7 +112,8 @@ describe('nobody can write as someone else', () => {
 
 describe('history', () => {
   const entry = (who) => message(who, { projectId: 'p1' })
-  onlyFor('add an entry', everyone, (db, who) => setDoc(doc(db, 'log/l2'), entry(who)))
+  onlyFor('add an entry about a project', ['admin', 'manager', 'supervisor'], (db, who) => setDoc(doc(db, 'log/l2'), entry(who)))
+  onlyFor('add an entry about none', everyone, (db, who) => setDoc(doc(db, 'log/l2'), message(who, { projectId: null })))
   onlyFor('change an entry', [], (db) => updateDoc(doc(db, 'log/l1'), { text: 'other' }))
   onlyFor('delete an entry', [], (db) => deleteDoc(doc(db, 'log/l1')))
   onlyFor('read all of it', ['admin'], (db) => getDocs(collection(db, 'log')))

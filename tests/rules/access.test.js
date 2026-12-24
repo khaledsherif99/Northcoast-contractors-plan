@@ -48,7 +48,7 @@ const ROWS = [
   ['dates', 'set a deadline', (db, p) => change(db, p, { deadline: '2027-01-01', postponed: 1 })],
   ['weights', 'set a weight', (db, p) => updateDoc(doc(db, `projects/${p}/trades/t1`), { weight: 4 })],
   ['details', 'rename the project', (db, p) => updateDoc(doc(db, 'projects', p), { name: 'Uno' })],
-  ['details', 'change a photo', (db, p) => setDoc(doc(db, `projects/${p}/images/photo1`), { data: 'y' })],
+  ['details', 'change a photo', (db, p) => setDoc(doc(db, `projects/${p}/images/photo1`), { data: 'data:image/jpeg;base64,eQ==' })],
   ['details', 'change the team', (db, p) => updateDoc(doc(db, `projects/${p}/units/u1`), { pm: ['Z'] })],
   ['irSubmit', 'mark the IR submitted', (db, p) => change(db, p, { irSubmitted: true })],
   ['irApprove', 'mark the IR approved', (db, p) => change(db, p, { irSubmitted: true, irApproved: true })],

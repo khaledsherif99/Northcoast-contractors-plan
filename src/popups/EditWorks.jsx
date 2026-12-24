@@ -39,7 +39,7 @@ export default function EditWorks({ projectId, unitId, onClose }) {
                     <div className="fl"><span>Name of the work, in every {word}</span>
                       <div className="addrow">
                         {trade ? <SavedInput aria-label="Work name" maxLength={100} value={trade.name} onSave={(name) => run(() => actions.renameTrade(p, trade, name))} /> : <b>{row.name}</b>}
-                        <Remove name={row.name} onConfirm={() => actions.removeCategory(p, unit, row)} />
+                        <Remove name={row.name} onConfirm={() => run(() => actions.removeCategory(p, unit, row))} />
                       </div>
                     </div>
                   )}
