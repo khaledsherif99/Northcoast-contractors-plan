@@ -24,9 +24,15 @@ test('finished work and work without a deadline are never due', () => {
   expect(due('2026-12-01', true)).toBe(null)
   expect(due(null)).toBe(null)
 })
-test('the count runs only from the start date on', () => {
-  expect(due('2026-12-01', false, null)).toBe(null) // no start date: not started, never late
-  expect(dueStatus({ done: false, deadline: '2026-12-01' }, today)).toBe(null) // older works may lack the field
+test('a deadline without a start date counts', () => {
+  expect(due('2026-12-14', false, null)).toBe('late')
+  expect(due('2026-12-15', false, null)).toBe('soon')
+  expect(due('2026-12-19', false, null)).toBe(null)
+  expect(due('2026-12-01', true, null)).toBe(null)
+  expect(dueStatus({ done: false, deadline: '2026-12-01' }, today)).toBe('late') // older works may lack the field
+})
+test('with a start date the count runs only from that day on', () => {
+  expect(due('2026-12-01', false, '2026-12-16')).toBe(null)
   expect(due('2026-12-16', false, '2026-12-16')).toBe(null) // starts tomorrow
   expect(due('2026-12-16', false, '2026-12-15')).toBe('soon') // starts today
   expect(due('2026-12-14', false, '2026-12-15')).toBe('late')
@@ -35,6 +41,7 @@ test('days until the start', () => {
   expect(started({ start: '2026-12-15' }, today)).toBe(true)
   expect(started({ start: '2026-12-16' }, today)).toBe(false)
   expect(started({ start: null }, today)).toBe(false)
+  expect(started({ start: null, deadline: '2027-01-01' }, today)).toBe(true)
   expect(startsIn({ start: '2026-12-20' }, today)).toBe(5)
   expect(startsIn({ start: '2026-12-20', done: true }, today)).toBe(null)
   expect(startsIn({ start: '2026-12-10' }, today)).toBe(null)

@@ -75,7 +75,7 @@ describe('countdown', () => {
     expect(screen.queryByText(/days left/)).toBeNull()
   })
   test.each([
-    ['no start date', { deadline: day(-5) }, 'Not started'],
+    ['no dates', { deadline: null }, 'Not started'],
     ['a start date still ahead', { start: day(4), deadline: day(-5) }, 'Starts in 4 days'],
     ['a start date tomorrow', { start: day(1), deadline: day(2) }, 'Starts in 1 day'],
   ])('with %s the count has not begun: no late or soon', async (_, dates, text) => {
@@ -86,6 +86,13 @@ describe('countdown', () => {
     const popup = within(screen.getByRole('dialog', { name: 'Block works' }))
     expect(popup.getByText(text)).toBeVisible()
     expect(popup.queryByText(/Late|Due|left/)).toBeNull()
+  })
+  test.each([[-2, 'Late 2 days'], [0, 'Due today'], [12, '12 days left']])('a deadline without a start date counts too, %i days before it', async (n, text) => {
+    const { user } = withDates(0, { start: null, deadline: day(n) })
+    expect(Boolean(within(row('Block works')).queryByText(text))).toBe(n <= 3)
+    expect(Boolean(screen.queryByText(/Overdue/))).toBe(n < 0)
+    await openWork(user, 'Block works')
+    expect(within(screen.getByRole('dialog', { name: 'Block works' })).getByText(text)).toBeVisible()
   })
   test('the count begins on the start date itself', async () => {
     const { user } = withDates(0, { start: day(0), deadline: day(-1) })

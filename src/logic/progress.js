@@ -27,7 +27,7 @@ export function buildRows(works, trades, unitId, today) {
     .map(([tradeId, list]) => {
       const trade = trades.find((t) => t.id === tradeId) ?? { name: 'Unnamed work', weight: 1, order: Infinity }
       const steps = list.sort(byOrder)
-      // the count runs only for steps whose start date has come
+      // the count waits for the start date of a step, if it has one
       const running = steps.filter((s) => !s.done && started(s, today))
       const open = running.filter((s) => s.deadline).map((s) => daysLeft(s.deadline, today))
       const later = steps.map((s) => startsIn(s, today)).filter((n) => n !== null)
@@ -45,7 +45,7 @@ export function buildRows(works, trades, unitId, today) {
         late: due.includes('late'),
         soon: due.includes('soon'),
         daysLeft: open.length ? Math.min(...open) : null,
-        // open, and no step has reached its start date: no countdown and no late or soon yet
+        // open, and no step is counting yet: no late or soon
         notStarted: !steps.every((s) => s.done) && !running.length,
         startsIn: later.length ? Math.min(...later) : null,
         counted: open.length > 0,

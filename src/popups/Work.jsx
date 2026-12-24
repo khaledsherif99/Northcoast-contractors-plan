@@ -64,7 +64,7 @@ function Ir({ projectId, work }) {
   )
 }
 
-/** Days left once the start date has come; before that, when it starts. */
+/** Days left to the deadline; before a start date, when it starts. */
 function Countdown({ work }) {
   const today = todayIso()
   if (work.done) return null

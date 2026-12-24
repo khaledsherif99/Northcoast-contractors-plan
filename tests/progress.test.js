@@ -65,14 +65,15 @@ test('counts late, due soon and problem steps', () => {
 
 test.each([
   ['start and deadline', [['2026-12-01', '2026-12-27']], 12, true, false, null],
-  ['only a deadline: not started', [[null, '2026-12-27']], null, false, true, null],
+  ['only a deadline', [[null, '2026-12-27']], 12, true, false, null],
+  ['no dates', [[null, null]], null, false, true, null],
   ['only a start', [['2026-12-01', null]], null, false, false, null],
   ['a start on today', [['2026-12-15', '2026-12-27']], 12, true, false, null],
   ['a start still ahead', [['2026-12-18', '2026-12-27']], null, false, true, 3],
   ['a late deadline before the start', [['2026-12-18', '2026-12-01']], null, false, true, 3],
-  ['a nearer step without a start', [['2026-12-01', '2026-12-27'], [null, '2026-12-20']], 12, true, false, null],
+  ['a nearer step without a start', [['2026-12-01', '2026-12-27'], [null, '2026-12-20']], 5, true, false, null],
   ['a nearer step not started', [['2026-12-01', '2026-12-27'], ['2026-12-17', '2026-12-20']], 12, true, false, 2],
-  ['a finished step with both dates', [['2026-12-01', '2026-12-16', true], [null, '2026-12-27']], null, false, true, null],
+  ['a finished step with both dates', [['2026-12-01', '2026-12-16', true], [null, '2026-12-27']], 12, true, false, null],
 ])('countdown of a work with %s', (_, steps, daysLeft, counted, notStarted, startsIn) => {
   const list = steps.map(([start, deadline, done = false], i) => work('plas', 's' + i, done, { start, deadline }))
   const row = rows(list)[0]

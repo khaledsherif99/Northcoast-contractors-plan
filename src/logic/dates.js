@@ -4,13 +4,13 @@ export const todayIso = (now = new Date()) =>
 // Date.parse reads YYYY-MM-DD as UTC, so clock changes cannot shift the count
 export const daysLeft = (deadline, today) => Math.round((Date.parse(deadline) - Date.parse(today)) / 864e5)
 
-/** The count runs only from the start date on: no start date, or one still ahead, means not started. */
-export const started = (work, today) => Boolean(work.start) && daysLeft(work.start, today) <= 0
+/** The count runs from the start date on. Without a start date a deadline is enough; without both, or with a start still ahead, it is not started. */
+export const started = (work, today) => (work.start ? daysLeft(work.start, today) <= 0 : Boolean(work.deadline))
 
 /** Days until an open work starts; null once it has started, when it is done, or when it has no start date. */
 export const startsIn = (work, today) => (!work.done && work.start && !started(work, today) ? daysLeft(work.start, today) : null)
 
-/** Late and soon apply only to an open work with a deadline that has started. */
+/** Late and soon apply to an open work with a deadline, but not before its start date. */
 export function dueStatus(work, today) {
   if (work.done || !work.deadline || !started(work, today)) return null
   const left = daysLeft(work.deadline, today)

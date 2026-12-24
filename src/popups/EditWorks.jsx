@@ -49,7 +49,7 @@ export default function EditWorks({ projectId, unitId, onClose }) {
                     </div>
                   )}
                   {mayDates && (
-                    <div className="fl"><span>Start dates. The day count, late and due soon begin on this day.</span>
+                    <div className="fl"><span>Start dates. The day count, late and due soon begin on this day; without one, the deadline alone counts.</span>
                       {row.steps.map((s) => (
                         <DateInput key={s.id} label={'Start of ' + (s.step || row.name)} value={s.start} onSave={(d) => run(() => actions.setStart(p, s, d))} />
                       ))}
