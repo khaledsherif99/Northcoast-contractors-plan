@@ -1,4 +1,5 @@
 import { useData } from '../data/contexts.js'
+import { useSeen } from '../data/fresh.js'
 import ConfirmButton from '../ui/ConfirmButton.jsx'
 import { AddRow } from '../ui/fields.jsx'
 import { ago } from '../logic/dates.js'
@@ -22,6 +23,7 @@ export function Messages({ list, canDelete, onDelete }) {
 
 export default function Comments({ projectId, unitId, tradeId, list }) {
   const { member, can, actions } = useData()
+  useSeen(list)
   return (
     <>
       <Messages list={list} canDelete={(m) => can.admin || m.by === member.id} onDelete={(m) => actions.deleteComment(projectId, m)} />

@@ -12,7 +12,7 @@ import { DailyChip } from '../ui/daily.jsx'
 import { InstallButton } from '../ui/install.jsx'
 
 function Card({ project, index }) {
-  const { units, works, trades, useImage } = useData()
+  const { units, works, trades, newComments, useImage } = useData()
   const { id } = project
   const cover = useImage(id, 'cover')
   const plan = useImage(id, 'plan')
@@ -20,6 +20,7 @@ function Card({ project, index }) {
   const done = percentOf(projectProgress(units[id], works[id], trades[id], today)) + '%'
   const late = units[id].reduce((n, u) => n + unitFlags(buildRows(works[id], trades[id], u.id, today), today).late, 0)
   const count = units[id].length
+  const news = newComments[id]?.length ?? 0
   return (
     <button className="pc prj" type="button" style={{ '--i': index }} onClick={() => navigate(id)}>
       {(cover ?? plan) ? <img src={cover ?? plan} alt="" /> : <span className="noimg" />}
@@ -31,6 +32,7 @@ function Card({ project, index }) {
           <span>{count} {project.unitWord}{count === 1 ? '' : 's'}</span>
           <span>{done} done</span>
           {late > 0 && <span className="lt">{late} late</span>}
+          {news > 0 && <span className="nwt">{news} new comment{news > 1 && 's'}</span>}
         </span>
       </span>
     </button>

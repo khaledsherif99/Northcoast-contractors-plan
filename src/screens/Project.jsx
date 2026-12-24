@@ -5,6 +5,7 @@ import { shrinkImage } from '../logic/image.js'
 import { buildRows, percentOf, projectProgress, unitFlags } from '../logic/progress.js'
 import Unit from '../popups/Unit.jsx'
 import { navigate } from '../ui/history.js'
+import NewCount from '../ui/NewCount.jsx'
 import { askUnit, wantedUnit } from '../ui/openUnit.js'
 import { useSlide } from '../ui/useSlide.js'
 import ContractorView from './ContractorView.jsx'
@@ -44,7 +45,7 @@ function Photo({ project, slot, index, plan }) {
 const TABS = [['plan', 'Plan'], ['contractors', 'By contractor'], ['week', 'This week']]
 
 export default function Project({ projectId, tab: asked }) {
-  const { projects, units, works, trades, can, useImage } = useData()
+  const { projects, units, works, trades, can, newComments, useImage } = useData()
   const tabs = TABS.filter(([name]) => name !== 'contractors' || can.may('seeContractors'))
   const tab = tabs.some(([name]) => name === asked) ? asked : 'plan'
   const [unitId, setUnitId] = useState(wantedUnit)
@@ -59,6 +60,7 @@ export default function Project({ projectId, tab: asked }) {
   const urgent = late + soon
   const done = percentOf(projectProgress(units[projectId], works[projectId], trades[projectId], today)) + '%'
   const count = units[projectId].length
+  const news = units[projectId].map((u) => ({ unit: u, n: (newComments[projectId] ?? []).filter((c) => c.unitId === u.id).length })).filter((x) => x.n)
 
   useEffect(() => {
     if (!unitId) return
@@ -96,6 +98,12 @@ export default function Project({ projectId, tab: asked }) {
           </div>
           <div className="bar"><b style={{ width: done }} /></div>
         </div>
+        {news.length > 0 && (
+          <div className="nws" role="group" aria-label="New comments">
+            <span className="sub">New comments</span>
+            {news.map(({ unit, n }) => <button className="chip" type="button" key={unit.id} onClick={() => setUnitId(unit.id)}>{unit.title}<NewCount n={n} /></button>)}
+          </div>
+        )}
         <div className="seg" id="tabs" role="group" aria-label="View" style={{ '--n': tabs.length, '--at': tabs.findIndex(([name]) => name === tab) }}>
           {tabs.map(([name, text]) => (
             <button type="button" key={name} aria-pressed={tab === name} onClick={() => navigate(projectId, name)}>

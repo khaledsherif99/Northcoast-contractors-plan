@@ -404,3 +404,4 @@ button.chev{flex:none;padding:0;border:0;background:none;pointer-events:auto;cur
 .unav button{max-width:42%;min-width:44px}.unav bdi{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.unav button span{flex:none}
 .sld{display:grid;gap:16px;align-content:start;min-width:0}.sld>*{min-width:0}
 main{touch-action:pan-y pinch-zoom}main .pb,main .chips,main .tblw{touch-action:pan-x pan-y pinch-zoom}
+.bdg.nw{background:var(--bad);text-align:center}.nwt{color:var(--bad);font-weight:600}.nws{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-top:10px}.nws .sub{flex-basis:100%}

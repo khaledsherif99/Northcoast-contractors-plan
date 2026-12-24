@@ -37,7 +37,7 @@ const Key = ({ items }) => (
 const article = (word) => (/^(?!uni)[aeiou]/i.test(word) ? 'an ' : 'a ') + word
 
 export default function PlanView({ project, onUnit, selected }) {
-  const { units, works, trades, contractors, can, useImage } = useData()
+  const { units, works, trades, contractors, can, newComments, useImage } = useData()
   const [picked, setTrade] = useState(null)
   const [mode, setMode] = useState('progress')
   const names = can.may('seeContractors')
@@ -96,6 +96,7 @@ export default function PlanView({ project, onUnit, selected }) {
               const size = Math.min(w * 0.185, h * 0.25)
               const radius = size / 2
               const marked = flags.late > 0 || flags.problem > 0
+              const news = (newComments[id] ?? []).filter((c) => c.unitId === unit.id).length
               const open = () => onUnit(unit.id)
               return (
                 <g
@@ -104,7 +105,7 @@ export default function PlanView({ project, onUnit, selected }) {
                   className={'lot' + (selected === unit.id ? ' sel' : '')}
                   role="button"
                   tabIndex={0}
-                  aria-label={`${unit.title}, ${percentOf(unitProgress(rows))} percent done${marked ? ', late or problem' : ''}`}
+                  aria-label={`${unit.title}, ${percentOf(unitProgress(rows))} percent done${marked ? ', late or problem' : ''}${news ? `, ${news} new comment${news > 1 ? 's' : ''}` : ''}`}
                   onClick={open}
                   onKeyDown={(e) => {
                     if (e.key !== 'Enter' && e.key !== ' ') return
@@ -119,6 +120,12 @@ export default function PlanView({ project, onUnit, selected }) {
                     <g>
                       <circle cx={x + w - radius - 2} cy={y + radius + 2} r={radius} fill="#8a4b00" stroke="#fff" strokeWidth="2" />
                       <text x={x + w - radius - 2} y={y + radius * 1.5 + 2} style={{ fontSize: radius * 1.5, stroke: 'none' }}>!</text>
+                    </g>
+                  )}
+                  {news > 0 && (
+                    <g>
+                      <circle cx={x + radius + 2} cy={y + radius + 2} r={radius} fill="#c62828" stroke="#fff" strokeWidth="2" />
+                      <text x={x + radius + 2} y={y + radius * 1.5 + 2} style={{ fontSize: radius * 1.4, stroke: 'none' }}>{Math.min(news, 99)}</text>
                     </g>
                   )}
                 </g>

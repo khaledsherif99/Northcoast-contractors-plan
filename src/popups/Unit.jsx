@@ -4,6 +4,7 @@ import { differs, namesOf, sameIds } from '../logic/contractors.js'
 import { todayIso } from '../logic/dates.js'
 import { buildRows, currentOf, percentOf, PROBLEM, unitProgress } from '../logic/progress.js'
 import ConfirmButton from '../ui/ConfirmButton.jsx'
+import NewCount from '../ui/NewCount.jsx'
 import ContractorPick from '../ui/ContractorPick.jsx'
 import { Chevron, Pencil } from '../ui/icons.jsx'
 import Popup from '../ui/Popup.jsx'
@@ -52,7 +53,7 @@ const common = (row) => {
 }
 
 export default function Unit({ projectId, unitId, onGo, onClose }) {
-  const { projects, units, works, trades, contractors, actions, can, useComments } = useData()
+  const { projects, units, works, trades, contractors, actions, can, newComments, useComments } = useData()
   const [inner, setInner] = useState(null) // {name: 'work'|'team'|'notes'|'edit', tradeId, blocked}
   const [picking, setPicking] = useState(null) // the work whose contractor is being chosen
   const [filter, setFilter] = useState('All')
@@ -74,6 +75,7 @@ export default function Unit({ projectId, unitId, onGo, onClose }) {
   const mayEdit = [can.may('works', p) && 'works', (can.may('steps', p) || can.may('subSteps', p)) && 'steps'].filter(Boolean).join(' and ')
   const notes = comments.filter((c) => !c.tradeId)
   const on = (tradeId) => comments.filter((c) => c.tradeId === tradeId)
+  const newOn = (tradeId) => (newComments[p] ?? []).filter((c) => c.unitId === unitId && (c.tradeId ?? null) === tradeId).length
   const close = () => setInner(null)
   const row = inner?.name === 'work' && rows.find((r) => r.tradeId === inner.tradeId)
 
@@ -112,7 +114,7 @@ export default function Unit({ projectId, unitId, onGo, onClose }) {
                 <div className="rr">
                   {can.may('tick', p) ? <Tick name={r.name} done={r.done} share={r.share} onClick={() => tick(r)} /> : <span className="gap" />}
                   <button className="nm" type="button" onClick={() => openWork(r.tradeId)}>
-                    <span className="n" dir="auto">{r.name}</span>
+                    <span className="n" dir="auto">{r.name}<NewCount n={newOn(r.tradeId)} /></span>
                     <span className="sm">
                       {can.may('seeContractors') && peopleOf(r).length > 0 && (
                         <span dir="auto">{namesOf(peopleOf(r), contractors)}</span>
@@ -146,7 +148,7 @@ export default function Unit({ projectId, unitId, onGo, onClose }) {
       })}
       <div className="tools last">
         <button className="chip" type="button" onClick={() => setInner({ name: 'team' })}>Team</button>
-        {can.may('seeComments', p) && <button className="chip" type="button" onClick={() => setInner({ name: 'notes' })}>Notes{notes.length > 0 && ` (${notes.length})`}</button>}
+        {can.may('seeComments', p) && <button className="chip" type="button" onClick={() => setInner({ name: 'notes' })}>Notes{notes.length > 0 && ` (${notes.length})`}<NewCount n={newOn(null)} /></button>}
         {mayEdit && <button className="chip" type="button" onClick={() => setInner({ name: 'edit' })}>Edit {mayEdit}</button>}
         {can.may('dates', p) && rows.length > 0 && <ConfirmButton key={unitId} className="lk" label={`Reset dates of ${unit.title}`} onConfirm={() => actions.clearDates(p, works[p].filter((w) => w.unitId === unitId))} />}
       </div>

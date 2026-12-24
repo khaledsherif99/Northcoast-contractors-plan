@@ -1,6 +1,7 @@
 import { useData } from '../data/contexts.js'
 import { useOpen } from '../popups/open.js'
 import { navigate } from './history.js'
+import NewCount from './NewCount.jsx'
 import { Building, Person, Sliders } from './icons.jsx'
 import SyncBadge from './SyncBadge.jsx'
 
@@ -11,7 +12,7 @@ function MenuButton({ text, icon, ...props }) {
 
 /** projectId: the open project, undefined on the home screen */
 export default function NavBar({ projectId, master }) {
-  const { can, online, waiting } = useData()
+  const { can, online, waiting, newChat } = useData()
   const open = useOpen()
   return (
     <header className="nb">
@@ -20,7 +21,7 @@ export default function NavBar({ projectId, master }) {
         <nav aria-label="Main">
           <button className="chip" type="button" aria-current={projectId || master ? undefined : 'page'} onClick={() => navigate(null)}>⌂ Home</button>
           {can.admin && <button className="chip wide" type="button" aria-current={master ? 'page' : undefined} onClick={() => navigate('master')}>Master Plan</button>}
-          {can.may('chat') && <button className="chip" type="button" onClick={() => open('chat')}>💬 Chat</button>}
+          {can.may('chat') && <button className="chip" type="button" onClick={() => open('chat')}>💬 Chat<NewCount n={newChat.length} /></button>}
           {can.may('history') && <button className="chip wide" type="button" onClick={() => open('history')}>History</button>}
           {can.admin && <button className="chip wide" type="button" onClick={() => open('people')}>People</button>}
         </nav>

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useData } from '../data/contexts.js'
+import { useSeen } from '../data/fresh.js'
 import { AddRow } from '../ui/fields.jsx'
 import Popup from '../ui/Popup.jsx'
 import { Messages } from './Comments.jsx'
@@ -7,6 +8,7 @@ import { Messages } from './Comments.jsx'
 export default function Chat({ onClose }) {
   const { member, can, actions, useChat } = useData()
   const list = useChat()
+  useSeen(list)
   const end = useRef(null)
   useEffect(() => void end.current?.scrollIntoView?.({ block: 'end' }), [list?.length]) // newer browsers return a promise here
   return (

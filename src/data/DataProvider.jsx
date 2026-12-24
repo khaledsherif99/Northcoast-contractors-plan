@@ -3,6 +3,8 @@ import { collection, doc, getDocFromServer, limit, onSnapshot, orderBy, query, w
 import { db } from './firebase.js'
 import { announce } from './announce.js'
 import { makeActions } from './actions.js'
+import { useFresh } from './fresh.js'
+import { listen, toList } from './live.js'
 import { createOutbox, settleOutbox } from './outbox.js'
 import { DataContext, useData, useSession, useToast } from './contexts.js'
 import { makeCan } from '../logic/access.js'
@@ -10,26 +12,9 @@ import { withSubs } from '../logic/progress.js'
 import { setupAccess } from './setupAccess.js'
 import { projectsFor, useLostAccess, useRoles } from './useAccess.js'
 
-const toList = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) }))
 const byName = (a, b) => (a.name ?? '').localeCompare(b.name ?? '')
 const outbox = createOutbox(localStorage)
 const LIVE = ['units', 'works', 'trades']
-const RETRY_MS = 2000
-
-/** Keeps asking when refused: a project just added is on the screen before the server knows it. */
-function listen(target, next, refused) {
-  let stop
-  let timer
-  const start = () => (stop = onSnapshot(target, next, () => {
-    refused?.()
-    timer = setTimeout(start, RETRY_MS)
-  }))
-  start()
-  return () => {
-    clearTimeout(timer)
-    stop()
-  }
-}
 
 /** Live list while mounted. `key` names the query; a null key listens to nothing. */
 function useLive(key, makeQuery) {
@@ -199,13 +184,21 @@ function Loaded({ member, roles, children }) {
   const shown = readyProjects(projects ?? [], parts)
   const started = useRef(false)
   if (projects && (contractors || !sees.may('seeContractors')) && shown.length === projects.length) started.current = true
+  const can = makeCan(member, roles, projects ?? [])
+  const commentsOf = (p) => `projects/${p}/comments`
+  const { fresh, markSeen } = useFresh(member.id, [can.may('chat') && 'chat', ...(projects ?? []).filter((p) => can.may('seeComments', p.id)).map((p) => commentsOf(p.id))].filter(Boolean))
+  // a comment on a unit or work that is gone cannot be opened, so it is not counted
+  const reachable = (p) => (c) => parts.units[p].some((u) => u.id === c.unitId) && (!c.tradeId || parts.works[p].some((w) => w.unitId === c.unitId && w.tradeId === c.tradeId))
   const value = {
     ...parts,
+    newChat: fresh('chat'),
+    newComments: Object.fromEntries(shown.map(({ id }) => [id, fresh(commentsOf(id)).filter(reachable(id))])),
+    markSeen,
     member,
     projects: shown.sort(byName),
     contractors: [...(contractors ?? [])].sort(byName),
     roles: [...roles].sort((a, b) => a.order - b.order),
-    can: makeCan(member, roles, projects ?? []),
+    can,
     actions,
     online,
     waiting,
