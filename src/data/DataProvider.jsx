@@ -221,7 +221,8 @@ const useComments = (projectId, unitId) =>
 
 const useChat = () => useLive(useAllowed('chat', 'chat'), () => query(collection(db, 'chat'), orderBy('at', 'desc'), limit(100)))?.toReversed()
 
-const useLog = () => useLive(useAllowed('history', 'log'), () => query(collection(db, 'log'), orderBy('at', 'desc'), limit(100)))
+/** The newest `max` changes; undefined while loading */
+const useLog = (max) => useLive(useAllowed('history', 'log/' + max), () => query(collection(db, 'log'), orderBy('at', 'desc'), limit(max)))
 
 /** undefined while loading, and for anyone who may not see them */
 const useInvoices = (projectId) =>
