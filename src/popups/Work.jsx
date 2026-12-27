@@ -2,13 +2,13 @@ import { useState } from 'react'
 import { useData, useRun, useToast } from '../data/contexts.js'
 import { daysLeft, started, startsIn, todayIso } from '../logic/dates.js'
 import { namesOf } from '../logic/contractors.js'
-import { hasIr, stepShare, subsOf } from '../logic/progress.js'
+import { hasIr, irInside, stepShare, subsOf, waitsApproval } from '../logic/progress.js'
 import { useClearDates } from '../ui/clearDates.jsx'
 import { AddRow, ContractorInput, DateInput, SavedInput } from '../ui/fields.jsx'
 import { Chevron } from '../ui/icons.jsx'
 import Popup from '../ui/Popup.jsx'
 import SlideNav from '../ui/SlideNav.jsx'
-import { DueTag, PostponedTag, StartTag } from '../ui/Tags.jsx'
+import { ApprovalTag, DueTag, PostponedTag, StartTag } from '../ui/Tags.jsx'
 import Tick from '../ui/Tick.jsx'
 import Comments from './Comments.jsx'
 import EditSteps from './EditSteps.jsx'
@@ -92,6 +92,7 @@ function Step({ projectId, work, tradeName }) {
           <span className="sm">
             {can.may('seeContractors') && <span dir="auto">{names || 'Not assigned yet'}</span>}
             {subs.length > 0 && <span className="tag">{subs.filter((s) => s.done).length} of {subs.length} sub-steps</span>}
+            <ApprovalTag n={waitsApproval(work) ? 1 : 0} />
             {work.note && <span className="tag">{work.note}</span>}
             <Countdown work={work} />
             <PostponedTag times={work.postponed} />
@@ -100,7 +101,7 @@ function Step({ projectId, work, tradeName }) {
         <button className="chev" type="button" tabIndex={-1} aria-hidden="true" onClick={() => setOpen(!open)}><Chevron /></button>
       </div>
       {/* an approval locks the step, so it can be taken back here also after a new name */}
-      {(hasIr(tradeName, work.step) || work.irApproved) && <Ir projectId={projectId} work={work} />}
+      {((hasIr(tradeName, work.step) && !irInside(work)) || work.irApproved) && <Ir projectId={projectId} work={work} />}
       {open && (
         <div className="stpb">
           {(subs.length > 0 || can.may('subSteps', projectId)) && (

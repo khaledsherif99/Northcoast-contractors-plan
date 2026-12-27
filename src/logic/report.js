@@ -1,6 +1,6 @@
 import { daysLeft, todayIso } from './dates.js'
 import { listWorks } from './followUp.js'
-import { percentOf, projectProgress, subsOf } from './progress.js'
+import { neededSubs, percentOf, projectProgress, subsOf } from './progress.js'
 
 export const DAYS = 7
 
@@ -44,7 +44,7 @@ function asOf({ work }, events, to) {
     if (e.sub) ticked[e.what === 'reopened' ? 'add' : 'delete'](e.sub)
     else if (e.what) done = e.what === 'reopened'
   }
-  if (subs.length) done = subs.every((s) => ticked.has(s.name))
+  if (subs.length) done = neededSubs(subs).every((s) => ticked.has(s.name))
   const known = later.some((e) => e.deadline) ? events.find((e) => e.deadline && e.day <= to)?.deadline : work.deadline
   return { done, deadline: known === 'none' ? null : known }
 }
@@ -77,8 +77,11 @@ export function weekReport(projectId, data, log, today, week = weekOf('', today)
   const entries = dated?.filter((e) => e.projectId === projectId)
   const list = listWorks(projectId, data, today).sort(byUnit).map((x) => {
     const events = entries && eventsOf(x, entries)
+    const needed = neededSubs(subsOf(x.work)).map((s) => s.name)
+    // an approval that comes later does not finish the work a second time
+    const finishes = (e) => e.what === 'marked done' && (!e.sub || !needed.length || needed.includes(e.sub))
     const then = now ? x.work : events && asOf(x, events, to)
-    return { ...x, then, left: then?.deadline ? daysLeft(then.deadline, to) : 0, ticked: events?.some((e) => e.what === 'marked done' && e.day >= from && e.day <= to) }
+    return { ...x, then, left: then?.deadline ? daysLeft(then.deadline, to) : 0, ticked: events?.some((e) => finishes(e) && e.day >= from && e.day <= to) }
   })
   const who = (x) => x.person ?? (x.work.contractorIds.length ? 'Contractor not shown' : 'No contractor yet')
   const late = (now || entries) && list.filter((x) => (now ? x.status === 'late' : !x.then.done && x.left < 0)).sort((a, b) => a.left - b.left)

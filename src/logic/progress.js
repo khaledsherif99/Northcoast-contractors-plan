@@ -9,16 +9,25 @@ export const subsOf = (work) =>
     .map(([id, sub]) => ({ id, ...sub, done: (work.subDone ?? []).includes(id) }))
     .sort(byOrder)
 
-/** A step with sub-steps is done when they all are, also when two people ticked the last ones at the same time. */
+/** The sub-steps that finish a step: all of them but the approval of the IR, which comes later. An approval alone counts. */
+export const neededSubs = (subs) => {
+  const needed = subs.filter((s) => !/^\s*IR\s+approv(e|ed|al)\s*$/i.test(s.name))
+  return needed.length ? needed : subs
+}
+
+/** A step with sub-steps is done when the needed ones are, also when two people ticked the last ones at the same time. */
 export const withSubs = (work) => {
   const subs = subsOf(work)
-  return subs.length ? { ...work, done: subs.every((s) => s.done) } : work
+  return subs.length ? { ...work, done: neededSubs(subs).every((s) => s.done) } : work
 }
 
 export const stepShare = (work) => {
-  const subs = subsOf(work)
+  const subs = neededSubs(subsOf(work))
   return subs.length ? subs.filter((s) => s.done).length / subs.length : work.done ? 1 : 0
 }
+
+/** Done, and its IR is not approved yet. */
+export const waitsApproval = (work) => work.done && !work.irApproved && (work.irSubmitted === true || subsOf(work).some((s) => !s.done))
 
 export function buildRows(works, trades, unitId, today) {
   const groups = new Map() // not Map.groupBy: older iPhones lack it
@@ -84,6 +93,9 @@ export function weightShares(trades) {
 
 /** The electric first fix is inspected: its request is submitted, then approved. */
 export const hasIr = (tradeName, step) => /^\s*electric/i.test(tradeName ?? '') && /^\s*first fix\s*$/i.test(step)
+
+/** The IR is ticked in the sub-steps, so it is not asked for a second time. */
+export const irInside = (work) => subsOf(work).some((s) => /^\s*IR\s+(submi|approv)/i.test(s.name))
 
 export const PROBLEM = 3 // postponed this many times
 

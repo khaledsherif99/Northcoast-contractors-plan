@@ -110,9 +110,10 @@ describe('what is sent', () => {
   })
   test('late and due are the same as in the app', () => {
     const subs = { a: { name: 'A' }, b: { name: 'B' }, c: { order: 1 } }
+    const ir = { s: { name: 'IR Submit' }, a: { name: 'IR Approve' } }
     for (const deadline of [null, '2026-12-23', TODAY, '2026-12-27', '2026-12-28'])
       for (const start of [null, '2026-12-01', TODAY, '2026-12-25'])
-        for (const more of [{}, { done: true }, { subs, subDone: ['a'], done: true }, { subs, subDone: ['a', 'b'] }]) {
+        for (const more of [{}, { done: true }, { subs, subDone: ['a'], done: true }, { subs, subDone: ['a', 'b'] }, { subs: ir, subDone: ['s'] }, { subs: ir, subDone: ['a'] }, { subs: { a: ir.a } }]) {
           const w = work({ start, deadline, ...more })
           const here = g.statusOf(w, TODAY)
           expect(here === 'today' ? 'soon' : here, JSON.stringify(w)).toBe(dueStatus(withSubs(w), TODAY))

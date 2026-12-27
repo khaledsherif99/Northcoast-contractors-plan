@@ -8,7 +8,7 @@ import { MAX_SUBS, moved, named, planEverywhere, planUndo, same } from '../logic
 import { hasStages, STAGES, stagesOf } from '../logic/invoices.js'
 import { planMasterUndo, stateOf } from '../logic/masterUndo.js'
 import { mergeOrder } from '../logic/order.js'
-import { subsOf } from '../logic/progress.js'
+import { neededSubs, subsOf } from '../logic/progress.js'
 import { VO_CHECKS } from '../logic/vo.js'
 import { whileOnline } from './online.js'
 
@@ -203,7 +203,7 @@ export function makeActions({ db, member, data, onCommit }) {
     },
     setSubDone(p, w, sub, done) {
       notApproved(w)
-      const all = done && subsOf(w).every((s) => s.done || s.id === sub.id)
+      const all = neededSubs(subsOf(w)).every((s) => (s.id === sub.id ? done : s.done))
       saveWork(p, w, `${done ? 'marked done' : 'reopened'}: ${sub.name}, ${where(p, w)}`, { subDone: done ? arrayUnion(sub.id) : arrayRemove(sub.id), done: all })
     },
     renameSub(p, w, sub, text) {
@@ -217,8 +217,10 @@ export function makeActions({ db, member, data, onCommit }) {
     },
     removeSub(p, w, sub) {
       const rest = subsOf(w).filter((s) => s.id !== sub.id)
+      // the rules let a removal finish a step only when nothing is left open, also no IR approval
+      const done = rest.every((s) => s.done) || (w.done && neededSubs(rest).every((s) => s.done))
       saveWork(p, w, `removed sub-step: ${sub.name}, ${where(p, w)}`, {
-        [`subs.${sub.id}`]: deleteField(), subDone: arrayRemove(sub.id), ...(rest.length && { done: rest.every((s) => s.done) }),
+        [`subs.${sub.id}`]: deleteField(), subDone: arrayRemove(sub.id), ...(rest.length && { done }),
       })
     },
     /** The same step and sub-steps for one work in every unit that has it. What is already there is not added twice. Returns what undoEverywhere needs. */

@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { cleanup, screen, within } from '@testing-library/react'
 import { expect, test } from 'vitest'
 import StepsEverywhere from '../src/popups/StepsEverywhere.jsx'
 import Unit from '../src/popups/Unit.jsx'
@@ -25,6 +25,30 @@ test('a step with sub-steps opens instead of being ticked, and its sub-steps are
   expect(data.actions.setSubDone).toHaveBeenCalledWith('p', data.works.p[3], expect.objectContaining({ id: 'b' }), true)
   await user.type(screen.getByLabelText('Add sub-step to Final walls'), 'Sand{Enter}')
   expect(data.actions.addSubs).toHaveBeenCalledWith('p', data.works.p[3], ['Sand'])
+})
+test('a work finished without its IR approval says so in the list and on its step', async () => {
+  const data = makeData()
+  for (const w of data.works.p.filter((x) => x.unitId === '1A' && x.tradeId === data.works.p[3].tradeId)) Object.assign(w, { done: true, subs: { s: { name: 'IR Submit', order: 0 }, a: { name: 'IR Approve', order: 1 } }, subDone: ['s'] })
+  const { user } = show(<Unit projectId="p" unitId="1A" onClose={() => {}} />, data)
+  const row = screen.getByRole('button', { name: /^Plastering/ })
+  expect(row).toHaveTextContent(/\d IR approvals missing/)
+  expect(row.closest('.grp')).toHaveTextContent(/^Done/)
+  await user.click(row)
+  expect(within(screen.getByRole('group', { name: 'Final walls' })).getByText('IR approval missing')).toBeVisible()
+})
+test('the electric first fix asks for the IR once: in its sub-steps when it has them there, unless an approval must be taken back', async () => {
+  const ir = { s: { name: 'IR Submit', order: 0 }, a: { name: 'IR Approved', order: 1 } }
+  for (const [more, boxes] of [[{}, 1], [{ subs: { x: { name: 'Pipes', order: 0 } } }, 1], [{ subs: ir }, 0], [{ subs: ir, subDone: ['s', 'a'], done: true, irSubmitted: true, irApproved: true }, 1]]) {
+    const data = makeData()
+    const step = data.works.p[3]
+    data.trades.p.find((t) => t.id === step.tradeId).name = 'Electric'
+    Object.assign(step, { step: 'First fix', ...more })
+    for (const w of data.works.p) if (w !== step && w.tradeId === step.tradeId) w.step = 'Other'
+    const { user } = show(<Unit projectId="p" unitId="1A" onClose={() => {}} />, data)
+    await user.click(screen.getByRole('button', { name: /^Electric/ }))
+    expect(screen.queryAllByLabelText('IR submitted')).toHaveLength(boxes)
+    cleanup()
+  }
 })
 test('editing renames, moves and removes steps and sub-steps in place', async () => {
   const { user, data } = await openPlastering(withTwo())

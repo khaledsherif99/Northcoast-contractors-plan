@@ -12,6 +12,11 @@ export function DueTag({ left, always }) {
 export function StartTag({ days: n }) {
   return <span className="tag">{n ? `Starts in ${days(n)}` : 'Not started'}</span>
 }
+/** `n`: how many finished steps still wait for the approval of their IR. */
+export function ApprovalTag({ n }) {
+  if (!n) return null
+  return <span className="tag amb">{n > 1 ? `${n} IR approvals` : 'IR approval'} missing</span>
+}
 export function PostponedTag({ times }) {
   if (!times) return null
   const problem = times >= PROBLEM

@@ -1,7 +1,7 @@
 import { sameIds } from './contractors.js'
 import { same } from './everywhere.js'
 import { keyOf, reordered, ticksOf } from './master.js'
-import { hasIr, subsOf } from './progress.js'
+import { hasIr, neededSubs, subsOf } from './progress.js'
 
 /** What `now` has and `old` has not, with what is around it. */
 const additions = (old, now) =>
@@ -155,7 +155,7 @@ export function planMaster({ before, after, data: { projects, units, trades, wor
       const subs = numbered(raw).map(({ id, name, order, done }) => ({ id, name, order, done }))
       const old = work ? subsOf(work) : []
       const subsChanged = subs.length !== old.length || subs.some((s, i) => s.id !== old[i].id || s.name !== old[i].name || s.order !== old[i].order)
-      const done = !work || !step || !work.step ? false : subs.length ? subs.every((s) => s.done) : work.done
+      const done = !work || !step || !work.step ? false : subs.length ? neededSubs(subs).every((s) => s.done) : work.done
       if (work && step === work.step && order === work.order && !subsChanged) continue
       out.works.push({ projectId: place.p, unitId: place.u, tradeName, work, step, order, subs, done })
     }
