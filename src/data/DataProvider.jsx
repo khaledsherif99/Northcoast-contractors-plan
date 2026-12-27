@@ -205,6 +205,7 @@ function Loaded({ member, roles, children }) {
     useComments,
     useChat,
     useLog,
+    useLogSince,
     useInvoices,
     useVo,
     useGmails,
@@ -223,6 +224,9 @@ const useChat = () => useLive(useAllowed('chat', 'chat'), () => query(collection
 
 /** The newest `max` changes; undefined while loading */
 const useLog = (max) => useLive(useAllowed('history', 'log/' + max), () => query(collection(db, 'log'), orderBy('at', 'desc'), limit(max)))
+
+/** Every change from the start of a YYYY-MM-DD day on, the newest first; undefined while loading */
+const useLogSince = (day) => useLive(useAllowed('history', 'log/since/' + day), () => query(collection(db, 'log'), where('at', '>=', new Date(day + 'T00:00')), orderBy('at', 'desc')))
 
 /** undefined while loading, and for anyone who may not see them */
 const useInvoices = (projectId) =>

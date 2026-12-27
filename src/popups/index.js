@@ -8,11 +8,12 @@ import Menu from './Menu.jsx'
 import People from './People.jsx'
 import ProjectEditor from './ProjectEditor.jsx'
 import ProjectSettings from './ProjectSettings.jsx'
+import Report from './Report.jsx'
 import Restore from './Restore.jsx'
 import StepsEverywhere from './StepsEverywhere.jsx'
 import Weights from './Weights.jsx'
 
 export const POPUPS = {
   access: Access, backup: Backup, chat: Chat, contractors: Contractors, deleteProject: DeleteProject, history: History, menu: Menu, newProject: ProjectEditor, people: People,
-  projectSettings: ProjectSettings, restore: Restore, stepsEverywhere: StepsEverywhere, weights: Weights,
+  projectSettings: ProjectSettings, report: Report, restore: Restore, stepsEverywhere: StepsEverywhere, weights: Weights,
 }

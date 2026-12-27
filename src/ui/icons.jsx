@@ -7,4 +7,5 @@ export const Back = () => <svg width="20" height="20" viewBox="0 0 20 20" {...li
 export const Chevron = () => <svg width="16" height="16" viewBox="0 0 16 16" {...line}><path d="M3 6l5 5 5-5" /></svg>
 export const Building = () => <svg width="20" height="20" viewBox="0 0 20 20" {...line} strokeWidth="1.6"><path d="M4 17.5V3h8v14.5M12 8h4.5v9.5M2 17.5h16M7 6.5h2M7 10h2M7 13.5h2" /></svg>
 export const Sliders = () => <svg width="20" height="20" viewBox="0 0 20 20" {...line} strokeWidth="1.6"><path d="M3 5.5h6M13 5.5h4M3 14.5h3M10 14.5h7" /><circle cx="11" cy="5.5" r="2" /><circle cx="8" cy="14.5" r="2" /></svg>
+export const Sheet = () => <svg width="20" height="20" viewBox="0 0 20 20" {...line} strokeWidth="1.6"><path d="M4 2.5h8l4 4v11H4zM12 2.5v4h4M7.5 14.500v-2M10 14.500v-5M12.500 14.500v-3.500" /></svg>
 export const Person = () => <svg width="20" height="20" viewBox="0 0 20 20" {...line} strokeWidth="1.6"><circle cx="10" cy="6.5" r="3.5" /><path d="M3.5 17.5c.8-3.5 3.3-5 6.5-5s5.700 1.5 6.5 5" /></svg>
