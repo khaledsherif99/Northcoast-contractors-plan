@@ -1,6 +1,6 @@
-import { screen, within } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { reportText, weekReport } from '../src/logic/report.js'
+import { reportText, weekOf, weekReport } from '../src/logic/report.js'
 import Report from '../src/popups/Report.jsx'
 import NavBar from '../src/ui/NavBar.jsx'
 import { makeData, show } from './helpers.jsx'
@@ -74,4 +74,67 @@ test('the icon opens it, for those who may see the history', async () => {
 test('without the history there is no icon', () => {
   show(<NavBar projectId="p" />, makeData({ role: 'supervisor', rules: { history: false } }))
   expect(screen.queryByRole('button', { name: 'Report' })).toBeNull()
+})
+
+// an old week: 13 to 19 December
+const on = (day, text) => ({ ...entry(text), at: { toDate: () => new Date(day + 'T12:00') } })
+const old = (data, log) => weekReport('p', data, log, '2026-12-27', weekOf('2026-12-16', '2026-12-27'))
+const START = on('2026-12-01', 'created project Alpha')
+const walls = 'Plastering – Final walls · Unit 1A'
+
+test.each([
+  ['', '2026-12-21', '2026-12-27'], ['2026-12-13', '2026-12-13', '2026-12-19'], ['2026-12-16', '2026-12-13', '2026-12-19'],
+  ['2026-12-19', '2026-12-13', '2026-12-19'], ['2026-12-27', '2026-12-27', '2026-12-27'], ['2026-01-01', '2025-12-28', '2026-01-03'],
+])('the week of %s is %s to %s', (day, from, to) => expect(weekOf(day, '2026-12-27')).toEqual({ from, to }))
+
+test('an old week has what was finished in it, not before or after', () => {
+  const r = old(makeData(), [on('2026-12-20', 'marked done: Plastering – Final ceiling · Unit 1A'), on('2026-12-19', 'marked done: Block works · Unit 1A'), on('2026-12-12', 'marked done: Plastering – First fix · Unit 1A'), START])
+  expect(r).toMatchObject({ now: false, percent: undefined, begins: undefined, counts: { done: 1, late: 0 } })
+  expect(r.done[0].rows[0].name).toBe('Block works')
+})
+test('late then: finished since, or postponed since, still counts, with the days of then', () => {
+  const data = makeData()
+  Object.assign(data.works.p[0], { deadline: '2026-12-18' })
+  Object.assign(data.works.p[3], { deadline: '2027-01-10' })
+  const r = old(data, [on('2026-12-23', 'marked done: Block works · Unit 1A'), on('2026-12-22', `deadline of ${walls}: 2027-01-10`), on('2026-12-05', `deadline of ${walls}: 2026-12-15`), START])
+  expect(r.late.flatMap((g) => g.rows.map((x) => [x.name, x.note]))).toEqual([['Plastering – Final walls', '4 days late'], ['Block works', '1 day late']])
+  expect(r.later).toBe(0)
+})
+test('a deadline that passed after that week was not late in it, and one set since is not guessed', () => {
+  const data = makeData()
+  Object.assign(data.works.p[4], { deadline: '2026-12-19' })
+  Object.assign(data.works.p[3], { deadline: '2026-12-10' })
+  expect(old(data, [on('2026-12-24', `deadline of ${walls}: 2026-12-10`), START])).toMatchObject({ counts: { late: 0 }, later: 1 })
+})
+test('sub-steps ticked since are taken back', () => {
+  const data = makeData()
+  Object.assign(data.works.p[3], { deadline: '2026-12-15', done: true, subs: { a: { name: 'Left', order: 0 }, b: { name: 'Right', order: 1 } }, subDone: ['a', 'b'] })
+  const left = on('2026-12-14', `marked done: Left, ${walls}`)
+  expect(old(data, [on('2026-12-21', `marked done: Right, ${walls}`), left, START]).counts).toEqual({ done: 0, late: 1 })
+  expect(old(data, [on('2026-12-17', `marked done: Right, ${walls}`), left, START]).counts).toEqual({ done: 1, late: 0 })
+})
+test('a week from before the history has no report, and nothing is claimed while it loads', () => {
+  expect(old(makeData(), [on('2026-12-24', 'created project Alpha')]).begins).toBe('2026-12-24')
+  expect(old(makeData(), undefined)).toMatchObject({ late: undefined, done: undefined, begins: undefined })
+})
+test('a chosen date shows its week, and the last 7 days come back', async () => {
+  const data = week()
+  data.useLogSince = vi.fn(() => [on('2026-12-15', 'marked done: Block works · Unit 1A'), START])
+  const { user } = show(<Report projectId="p" onClose={() => {}} />, data)
+  fireEvent.change(screen.getByLabelText('Week of'), { target: { value: '2026-12-16' } })
+  expect(screen.getByText('13 December to 19 December 2026')).toBeVisible()
+  expect(data.useLogSince).toHaveBeenLastCalledWith('2026-09-14')
+  expect(screen.getByText('Block works')).toBeVisible()
+  expect(screen.queryByText('of the project done')).toBeNull()
+  expect(decodeURIComponent(screen.getByRole('link', { name: 'Send by WhatsApp' }).href)).toContain('Late at the end of the week: 0')
+  await user.click(screen.getByRole('button', { name: 'Last 7 days' }))
+  expect(screen.getByText('21 December to 27 December 2026')).toBeVisible()
+})
+test('before the history nothing can be sent', () => {
+  const data = week()
+  data.useLogSince = () => [on('2026-12-24', 'created project Alpha')]
+  show(<Report projectId="p" onClose={() => {}} />, data)
+  fireEvent.change(screen.getByLabelText('Week of'), { target: { value: '2026-12-16' } })
+  expect(screen.getByRole('status')).toHaveTextContent('The history begins on 24 December 2026. There is no report for this week.')
+  expect(screen.queryByRole('link', { name: 'Send by WhatsApp' })).toBeNull()
 })

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useData, useToast } from '../data/contexts.js'
 import { todayIso } from '../logic/dates.js'
-import { DAYS, dayAfter, reportText, weekReport } from '../logic/report.js'
+import { DAYS, logFrom, reportText, weekOf, weekReport } from '../logic/report.js'
 import Popup from '../ui/Popup.jsx'
 
 const day = (iso, options) => new Date(iso + 'T00:00').toLocaleDateString('en-GB', options)
@@ -25,19 +25,22 @@ function Part({ title, list, empty, bad }) {
   )
 }
 
-/** What was finished in the last 7 days, and what is late. */
+/** What was finished in the last 7 days, or in the week of a chosen day, and what was late at its end. */
 export default function Report({ projectId, onClose }) {
   const data = useData()
   const toast = useToast()
   const { projects, online, useLogSince } = data
   const [id, setId] = useState(projectId ?? projects[0]?.id)
+  const [chosen, setChosen] = useState('')
   const today = todayIso()
-  const log = useLogSince(dayAfter(today, 1 - DAYS))
+  const week = weekOf(chosen, today)
+  const log = useLogSince(logFrom(week, today))
   const project = projects.find((p) => p.id === id)
   if (!project) return <Popup title="Weekly report" onClose={onClose}><p className="empty">This project is not there any more.</p></Popup>
-  const report = weekReport(id, data, log, today)
+  const report = weekReport(id, data, log, today, week)
   const dates = `${day(report.from, { day: 'numeric', month: 'long' })} to ${day(report.to, { day: 'numeric', month: 'long', year: 'numeric' })}`
-  const text = log && reportText(project.name, dates, report)
+  const missing = report.begins > report.to // nothing is known of this week
+  const text = log && !missing && reportText(project.name, dates, report)
   const copy = () => navigator.clipboard.writeText(text).then(() => toast('Report copied'), () => toast('Could not copy. Use Send by WhatsApp'))
   const { counts } = report
   return (
@@ -48,6 +51,12 @@ export default function Report({ projectId, onClose }) {
             {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         )}
+        <div className="rpw">
+          <label>Week of <input className="fi" type="date" value={chosen} max={today} onChange={(e) => setChosen(e.target.value > today ? today : e.target.value)} /></label>
+          {chosen && <button className="chip" type="button" onClick={() => setChosen('')}>Last {DAYS} days</button>}
+        </div>
+        {report.begins && <p className="ban" role="status">The history begins on {day(report.begins, { day: 'numeric', month: 'long', year: 'numeric' })}. {missing ? 'There is no report for this week.' : 'What was finished before that day is not here.'}</p>}
+        {report.later > 0 && !missing && <p className="hint">{works(report.later)} got a deadline after this week, or a new one, and the one before is not known. They are not counted as late.</p>}
         {!online && <p className="ban" role="status">You are offline. Finished works may be missing.</p>}
         {text && (
           <div className="rpa">
@@ -56,13 +65,13 @@ export default function Report({ projectId, onClose }) {
             <button className="chip" type="button" onClick={() => window.print()}>Save as PDF</button>
           </div>
         )}
-        <dl className="rpn">
-          <div><dt>finished in {DAYS} days</dt><dd>{counts.done ?? '…'}</dd></div>
-          <div className={counts.late ? 'bad' : ''}><dt>late now</dt><dd>{counts.late}</dd></div>
-          <div><dt>of the project done</dt><dd>{report.percent}%</dd></div>
+        {!missing && <><dl className={report.now ? 'rpn' : 'rpn two'}>
+          <div><dt>finished {report.now && !chosen ? `in ${DAYS} days` : 'in the week'}</dt><dd>{counts.done ?? '…'}</dd></div>
+          <div className={counts.late ? 'bad' : ''}><dt>{report.now ? 'late now' : 'late at its end'}</dt><dd>{counts.late ?? '…'}</dd></div>
+          {report.now && <div><dt>of the project done</dt><dd>{report.percent}%</dd></div>}
         </dl>
-        <Part title="Late, by contractor" list={report.late} empty="Nothing is late." bad />
-        <Part title={`Finished, by ${project.unitWord}`} list={report.done && report.done.map((g) => ({ ...g, rows: g.rows.map((r) => ({ ...r, units: [] })) }))} empty={`Nothing was marked done in the last ${DAYS} days.`} />
+        <Part title="Late, by contractor" list={report.late} empty={`Nothing ${report.now ? 'is' : 'was'} late.`} bad />
+        <Part title={`Finished, by ${project.unitWord}`} list={report.done && report.done.map((g) => ({ ...g, rows: g.rows.map((r) => ({ ...r, units: [] })) }))} empty={`Nothing was marked done in ${chosen ? 'this week' : `the last ${DAYS} days`}.`} /></>}
       </div>
     </Popup>
   )
