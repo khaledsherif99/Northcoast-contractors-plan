@@ -9,7 +9,7 @@ import { hasStages, STAGES, stagesOf } from '../logic/invoices.js'
 import { planMasterUndo, stateOf } from '../logic/masterUndo.js'
 import { mergeOrder } from '../logic/order.js'
 import { neededSubs, subsOf } from '../logic/progress.js'
-import { VO_CHECKS } from '../logic/vo.js'
+import { checksOf, partsOf, VO_CHECKS } from '../logic/vo.js'
 import { whileOnline } from './online.js'
 
 /** Only a later date counts as postponed; clearing the date starts the count again. */
@@ -393,16 +393,23 @@ export function makeActions({ db, member, data, onCommit }) {
 
     addVo(p, value) {
       const text = checkVo(value)
-      const blank = Object.fromEntries(VO_CHECKS.map(([id]) => [id, false]))
-      save(p, `added VO: ${short(text)}`, (b) => b.set(inside(p, 'vo'), { text, ...blank, addedOn: todayIso(), ...stamp() }))
+      save(p, `added VO: ${short(text)}`, (b) => b.set(inside(p, 'vo'), { text, site: false, sd: false, qs: false, approved: false, addedOn: todayIso(), ...stamp() }))
     },
     saveVoText(p, vo, value) {
       const text = checkVo(value)
       save(p, `changed VO: ${short(text)}`, (b) => b.update(inside(p, 'vo', vo.id), { text, ...stamp() }))
     },
     setVoCheck(p, vo, check, done) {
-      const label = VO_CHECKS.find(([id]) => id === check)[1]
-      save(p, `VO ${short(vo.text)}: ${label} ${done ? 'done' : 'not done'}`, (b) => b.update(inside(p, 'vo', vo.id), { [check]: done, [check + 'On']: done ? todayIso() : deleteField(), ...stamp() }))
+      const over = VO_CHECKS.find(([id, , parts]) => id === check || parts?.some(([part]) => part === check))
+      const [id, name, parts] = over
+      const change = { [check]: done, [check + 'On']: done ? todayIso() : deleteField() }
+      if (id !== check) {
+        // one that was ticked before it had these boxes gets both; otherwise only this one, as someone else may tick the other
+        if (vo[id] && !parts.some(([part]) => typeof vo[part] === 'boolean')) Object.assign(change, partsOf(vo, over), { [check]: done })
+        change[id] = checksOf({ ...vo, ...change })[id]
+      }
+      const label = id === check ? name : `${name} ${parts.find(([part]) => part === check)[1]}`
+      save(p, `VO ${short(vo.text)}: ${label} ${done ? 'done' : 'not done'}`, (b) => b.update(inside(p, 'vo', vo.id), { ...change, ...stamp() }))
     },
     removeVo: (p, vo) => save(p, `removed VO: ${short(vo.text)}`, (b) => b.delete(inside(p, 'vo', vo.id))),
 

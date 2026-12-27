@@ -1,8 +1,8 @@
 import { Fragment, useState } from 'react'
 import { useData, useRun } from '../data/contexts.js'
-import { checksOf, VO_CHECKS } from '../logic/vo.js'
+import { checksOf, partsOf, VO_CHECKS } from '../logic/vo.js'
 import AddBox from '../ui/AddBox.jsx'
-import { AddedOn, Check, TableBox } from '../ui/CheckTable.jsx'
+import { AddedOn, Check, CheckGroup, TableBox } from '../ui/CheckTable.jsx'
 import ConfirmButton from '../ui/ConfirmButton.jsx'
 import { useDraft } from '../ui/fields.jsx'
 import { navigate } from '../ui/history.js'
@@ -25,9 +25,14 @@ function Row({ projectId, vo, number, mayEdit, editing, onEdit }) {
     <Fragment>
       <tr aria-label={name}>
         <th scope="row" className="vot"><span className="von">{number}</span><span dir="auto">{vo.text}</span></th>
-        {VO_CHECKS.map(([id, text]) => (
-          <Check key={id} text={text} label={`${text} for ${name}`} checked={done[id]} day={vo[id + 'On']} may={mayEdit} onChange={(v) => run(() => actions.setVoCheck(projectId, vo, id, v))} />
-        ))}
+        {VO_CHECKS.map((check) => {
+          const [id, text, parts] = check
+          const shared = { text, label: `${text} for ${name}`, may: mayEdit }
+          const save = (key, v) => run(() => actions.setVoCheck(projectId, vo, key, v))
+          if (!parts) return <Check {...shared} key={id} checked={done[id]} day={vo[id + 'On']} onChange={(v) => save(id, v)} />
+          const ticked = partsOf(vo, check)
+          return <CheckGroup {...shared} key={id} done={done[id]} parts={parts.map(([part, box]) => ({ id: part, name: box, checked: ticked[part], day: vo[part + 'On'] }))} onChange={save} />
+        })}
         <AddedOn day={vo.addedOn} />
         {mayEdit && <td className="tbe"><button className="lk" type="button" aria-expanded={editing} aria-label={(editing ? 'Close ' : 'Edit ') + name} onClick={onEdit}>{editing ? 'Close' : 'Edit'}</button></td>}
       </tr>

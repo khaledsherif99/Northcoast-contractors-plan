@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest'
-import { collection, doc, getDoc, getDocs, query, setDoc, where, writeBatch } from 'firebase/firestore'
+import { collection, doc, getDoc, getDocs, query, setDoc, where, writeBatch, updateDoc } from 'firebase/firestore'
 import { makeActions } from '../../src/data/actions.js'
 import { subsOf, withSubs } from '../../src/logic/progress.js'
 import { todayIso } from '../../src/logic/dates.js'
@@ -280,21 +280,33 @@ test('a VO is added with today’s date, ticked, corrected and removed', async (
   await s.settle()
   const [v] = await mine()
   expect(v).toMatchObject({ text: 'تعديل المطبخ', site: false, sd: false, qs: false, approved: false, addedOn: todayIso(), updatedBy: people.manager })
-  s.actions.setVoCheck('p1', v, 'sd', true)
+  s.actions.setVoCheck('p1', v, 'sub', true)
   s.actions.saveVoText('p1', v, 'Kitchen change')
   await s.settle()
-  expect((await mine())[0]).toMatchObject({ text: 'Kitchen change', sd: true, sdOn: todayIso(), addedOn: todayIso() })
+  expect((await mine())[0]).toMatchObject({ text: 'Kitchen change', sub: true, subOn: todayIso(), addedOn: todayIso() })
   expect((await mine())[0]).not.toHaveProperty('siteOn')
-  s.actions.setVoCheck('p1', (await mine())[0], 'sd', false)
+  s.actions.setVoCheck('p1', (await mine())[0], 'sub', false)
   await s.settle()
-  expect((await mine())[0]).toMatchObject({ sd: false })
-  expect((await mine())[0]).not.toHaveProperty('sdOn')
+  expect((await mine())[0]).toMatchObject({ sub: false })
+  expect((await mine())[0]).not.toHaveProperty('subOn')
+  for (const [box, value, sd] of [['sdSub', true, false], ['sdAppr', true, true], ['sdSub', false, false]]) {
+    s.actions.setVoCheck('p1', (await mine())[0], box, value)
+    await s.settle()
+    expect((await mine())[0]).toMatchObject({ [box]: value, sd, qs: false })
+    expect('sdSubOn' in (await mine())[0]).toBe(box === 'sdAppr' || value)
+  }
+  expect((await list(dbFor(env, people.admin), 'log')).map((x) => x.text)).toContain('VO Kitchen change: S.D Approve done')
   const [old] = await list(db, 'projects/p1/vo').then((l) => l.filter((x) => x.id === 'v1'))
   s.actions.setVoCheck('p1', old, 'approved', true) // ticked before the dates: the others stay without a day
   await s.settle()
   const after = (await list(db, 'projects/p1/vo')).find((x) => x.id === 'v1')
   expect(after).toMatchObject({ site: true, approved: true, approvedOn: todayIso() })
   expect(after).not.toHaveProperty('siteOn')
+  // S.D was ticked before it had boxes: taking back one keeps the other
+  await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), 'projects/p1/vo/v1'), { sd: true }))
+  s.actions.setVoCheck('p1', { ...after, sd: true }, 'sdAppr', false)
+  await s.settle()
+  expect((await list(db, 'projects/p1/vo')).find((x) => x.id === 'v1')).toMatchObject({ sd: false, sdSub: true, sdAppr: false })
   s.actions.removeVo('p1', v)
   await s.settle()
   expect(await mine()).toEqual([])

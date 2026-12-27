@@ -276,6 +276,7 @@ fieldset.blk.tl{padding:14px 16px}details.blk{display:block}
 .tbl>*>tr>:first-child{position:sticky;inset-inline-start:0;background:var(--sf);z-index:1}.tbl thead tr>:first-child{background:var(--sf2)}
 .tbl .tbc{text-align:center}.tbck{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:44px;margin:0;cursor:pointer}
 .tbc .form-check-input{width:22px;height:22px;margin:0;flex:none;cursor:pointer}.tbc .form-check-input:disabled{cursor:default;opacity:.7}
+.tbg{display:inline-grid;gap:2px;justify-items:start;text-align:start}.tbg .tag.ok{border-color:var(--ac);color:var(--ac)}.tbs{display:flex;align-items:center;gap:8px;min-height:44px;margin:0;cursor:pointer}.tbs>span{display:grid}
 .tbct{display:grid;font-size:13px;font-weight:400}.tbct b{font-size:14px;font-weight:600}
 .tbd{font-family:var(--fm);font-size:12px;color:var(--mu);white-space:nowrap}
 .invs>*{min-width:0}
@@ -356,6 +357,7 @@ summary{min-height:44px}
  .tbl .tbc,.tbl .add,.tbl .edr>td{grid-column:1/-1}
  .tbck{flex-direction:row;justify-content:flex-start;gap:12px;min-height:50px;padding:0 14px;border-radius:12px;background:var(--sf2)}
  .tbck:has(:checked){background:color-mix(in srgb,var(--ac) 14%,var(--sf))}.tbck:focus-within{outline:2px solid var(--ac)}
+ .tbg{display:grid;grid-template-columns:1fr auto;align-items:center;padding:12px 14px 4px;border-radius:12px;background:var(--sf2)}.tbg.on{background:color-mix(in srgb,var(--ac) 14%,var(--sf))}.tbg .tbs{grid-column:1/-1;gap:12px;min-height:48px;padding-inline-start:14px;font-size:15px}
  .tbc .form-check-input{width:24px;height:24px}.tbn{display:block;flex:1;text-align:start;font-size:15px}
  .tbl .add{font-family:var(--fs);font-size:13px}.tbl .add::before{content:"Added "}.tbl .add.none{display:none}
  .tbl tbody tr:has(+ .edr){border-radius:16px 16px 0 0}.tbl tbody .edr{margin-top:-14px;border-radius:0 0 16px 16px;padding-top:0}

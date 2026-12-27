@@ -172,10 +172,13 @@ service cloud.firestore {
     }
     function goodVo() {
       let v = request.resource.data;
-      return v.keys().hasOnly(['text', 'site', 'sd', 'qs', 'approved', 'siteOn', 'sdOn', 'qsOn', 'approvedOn', 'addedOn', 'updatedBy', 'updatedAt'])
+      return v.keys().hasOnly(['text', 'site', 'sd', 'qs', 'approved', 'siteOn', 'sdOn', 'qsOn', 'approvedOn', 'addedOn', 'updatedBy', 'updatedAt',
+          'sdSub', 'sdAppr', 'qsSub', 'qsAppr', 'sub', 'sdSubOn', 'sdApprOn', 'qsSubOn', 'qsApprOn', 'subOn'])
         && v.text is string && v.text.size() > 0 && v.text.size() <= 1000
         && v.site is bool && v.sd is bool && v.qs is bool && v.approved is bool
         && dayOrMissing(v, 'siteOn') && dayOrMissing(v, 'sdOn') && dayOrMissing(v, 'qsOn') && dayOrMissing(v, 'approvedOn')
+        && flagOrMissing(v, 'sdSub') && flagOrMissing(v, 'sdAppr') && flagOrMissing(v, 'qsSub') && flagOrMissing(v, 'qsAppr') && flagOrMissing(v, 'sub')
+        && dayOrMissing(v, 'sdSubOn') && dayOrMissing(v, 'sdApprOn') && dayOrMissing(v, 'qsSubOn') && dayOrMissing(v, 'qsApprOn') && dayOrMissing(v, 'subOn')
         && goodAddedOn() && v.updatedBy == email() && v.updatedAt == request.time;
     }
     // words are written as yourself, now, and never edited afterwards; more: what this place keeps beside them

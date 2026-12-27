@@ -8,7 +8,7 @@ import { makeData, show } from './helpers.jsx'
 
 const list = [
   { id: 'v1', text: 'Extra wall in 1A', site: true, sd: true, qs: false, approved: false }, // from before the dates
-  { id: 'v2', text: 'تعديل المطبخ', site: true, sd: false, qs: false, approved: false, siteOn: '2026-12-20', sdOn: '2026-12-18', addedOn: '2026-12-19' },
+  { id: 'v2', text: 'تعديل المطبخ', site: true, sd: false, qs: false, approved: false, siteOn: '2026-12-20', approvedOn: '2026-12-18', sdSub: true, sdSubOn: '2026-12-21', addedOn: '2026-12-19' },
 ]
 const data = (more) => makeData({ useVo: () => list, ...more })
 const row = (name) => within(screen.getByRole('row', { name }))
@@ -19,9 +19,10 @@ test('Home has a VO card for each project, next to Invoices, with the count of e
   const section = within(screen.getByRole('region', { name: 'VO' }))
   const card = section.getByRole('button', { name: /Alpha/ })
   expect(card).toHaveTextContent('2 in all')
-  expect(card).toHaveTextContent('2 Site Working Structure')
+  expect(card).toHaveTextContent('2 Site Working Instruction')
   expect(card).toHaveTextContent('1 S.D')
   expect(card).toHaveTextContent('0 Q.S')
+  expect(card).toHaveTextContent('0 Submission')
   expect(card).toHaveTextContent('0 Approved')
   await user.click(card)
   expect(screen.getByRole('heading', { name: 'VO' })).toBeVisible()
@@ -38,21 +39,32 @@ test('without the right there is no VO, not even by its address', () => {
 test('a table with the text, a box for each check and the day it was added', () => {
   show(<Vo projectId="p" />, data())
   const table = within(screen.getByRole('region', { name: 'VO list' }))
-  expect(table.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Text', 'Site Working Structure', 'S.D', 'Q.S', 'Approved', 'Added', 'Edit'])
+  expect(table.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Text', 'Site Working Instruction', 'S.D', 'Q.S', 'Submission', 'Approved', 'Added', 'Edit'])
   expect(row('VO 1').getByText('Extra wall in 1A')).toBeVisible()
   expect(row('VO 1').getByText('—')).toBeVisible()
   // Arabic reads right to left
   expect(row('VO 2').getByText('تعديل المطبخ')).toHaveAttribute('dir', 'auto')
   expect(row('VO 2').getByText('2026-12-19')).toBeVisible()
-  expect(['Site Working Structure', 'S.D', 'Q.S', 'Approved'].map((c) => row('VO 1').getByLabelText(`${c} for VO 1`).checked)).toEqual([true, true, false, false])
+  expect(['Site Working Instruction', 'Submission', 'Approved'].map((c) => row('VO 1').getByLabelText(`${c} for VO 1`).checked)).toEqual([true, false, false])
+})
+test('S.D and Q.S are done when the two boxes under them are ticked', async () => {
+  const { user, data: d } = show(<Vo projectId="p" />, data())
+  const group = (check, name) => within(row(name).getByRole('group', { name: `${check} for ${name}` }))
+  const boxes = (g) => [g.getByText(/Done|of 2/).textContent, ...['Submit', 'Approve'].map((x) => g.getByLabelText(new RegExp('^' + x)).checked)]
+  expect(boxes(group('S.D', 'VO 1'))).toEqual(['Done', true, true]) // ticked before it had boxes
+  expect(boxes(group('Q.S', 'VO 1'))).toEqual(['0 of 2', false, false])
+  expect(boxes(group('S.D', 'VO 2'))).toEqual(['1 of 2', true, false])
+  expect(group('S.D', 'VO 2').getByText('2026-12-21')).toBeVisible()
+  await user.click(group('S.D', 'VO 2').getByLabelText('Approve'))
+  expect(d.actions.setVoCheck).toHaveBeenCalledWith('p', list[1], 'sdAppr', true)
 })
 test('the day a box was ticked is under it, only while it is ticked', () => {
   show(<Vo projectId="p" />, data())
   const day = (check, name) => row(name).getByLabelText(`${check} for ${name}`).closest('td').querySelector('.tbd')?.textContent
-  expect(day('Site Working Structure', 'VO 2')).toBe('2026-12-20')
-  expect(day('S.D', 'VO 2')).toBeUndefined() // a day left from an earlier tick is not shown
-  expect(day('Site Working Structure', 'VO 1')).toBeUndefined() // ticked before the dates
-  expect(screen.getAllByRole('columnheader').slice(1, 5).every((h) => h.classList.contains('tbc'))).toBe(true) // titles centred over the boxes
+  expect(day('Site Working Instruction', 'VO 2')).toBe('2026-12-20')
+  expect(day('Approved', 'VO 2')).toBeUndefined() // a day left from an earlier tick is not shown
+  expect(day('Site Working Instruction', 'VO 1')).toBeUndefined() // ticked before the dates
+  expect(screen.getAllByRole('columnheader').slice(1, 6).every((h) => h.classList.contains('tbc'))).toBe(true) // titles centred over the boxes
 })
 test('adds a text with no date to fill in, ticks, edits and removes', async () => {
   const { user, data: d, toast } = show(<Vo projectId="p" />, data())
@@ -65,9 +77,9 @@ test('adds a text with no date to fill in, ticks, edits and removes', async () =
   await user.click(screen.getByRole('button', { name: '+ Add VO' }))
   expect(toast).toHaveBeenCalledWith('Type the VO text first')
 
-  await user.click(row('VO 1').getByLabelText('Q.S for VO 1'))
-  expect(d.actions.setVoCheck).toHaveBeenCalledWith('p', list[0], 'qs', true)
-  await user.click(row('VO 1').getByLabelText('Site Working Structure for VO 1'))
+  await user.click(row('VO 1').getByLabelText('Submission for VO 1'))
+  expect(d.actions.setVoCheck).toHaveBeenCalledWith('p', list[0], 'sub', true)
+  await user.click(row('VO 1').getByLabelText('Site Working Instruction for VO 1'))
   expect(d.actions.setVoCheck).toHaveBeenCalledWith('p', list[0], 'site', false)
 
   await user.click(row('VO 1').getByRole('button', { name: 'Edit VO 1' }))
@@ -83,6 +95,7 @@ test('who may only see the VO list cannot change it', () => {
   show(<Vo projectId="p" />, data({ role: 'manager', rules: { seeVo: true } }))
   expect(screen.queryByRole('button', { name: /Edit|Add/ })).toBeNull()
   expect(row('VO 2').getByLabelText('Approved for VO 2')).toBeDisabled()
+  for (const box of row('VO 2').getAllByLabelText(/^(Submit|Approve)/)) expect(box).toBeDisabled()
 })
 test('no VO yet', () => {
   show(<Vo projectId="p" />, makeData())

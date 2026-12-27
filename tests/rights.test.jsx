@@ -58,7 +58,7 @@ describe.each([
   ['invoices', 'boxes', <Invoices projectId="p" />, enabled('Submission for A-1'), null, { useInvoices: () => [{ id: 'i', code: 'A-1', name: 'C', status: 'finished' }] }],
   ['seeVo', 'section on Home', <Home />, () => screen.queryByRole('heading', { name: 'VO' })],
   ['vo', 'form', <Vo projectId="p" />, () => screen.queryByRole('button', { name: '+ Add VO' })],
-  ['vo', 'boxes', <Vo projectId="p" />, enabled('Q.S for VO 1'), null, { useVo: () => [{ id: 'v', text: 'T', site: false, sd: false, qs: false, approved: false }] }],
+  ['vo', 'boxes', <Vo projectId="p" />, enabled('Submission for VO 1'), null, { useVo: () => [{ id: 'v', text: 'T', site: false, sd: false, qs: false, approved: false }] }],
   ['works', 'Edit works', unit, button(/^Edit works/)],
   ['works', 'add a work', unit, label('New work'), tap(/^Edit works|^Edit steps/)],
   ['steps', 'in Edit works', unit, label('New step in Electric'), async (user) => { await tap(/^Edit works|^Edit steps/)(user); await tap(/^Electric ?3 steps$/)(user) }],

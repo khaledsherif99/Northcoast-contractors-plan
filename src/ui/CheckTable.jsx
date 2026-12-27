@@ -11,6 +11,24 @@ export function Check({ label, text, checked, may, onChange, day }) {
   )
 }
 
+/** One check that is done by the boxes under it: [{id, name, checked, day}]. */
+export function CheckGroup({ label, text, done, parts, may, onChange }) {
+  return (
+    <td className="tbc">
+      <div className={'tbg' + (done ? ' on' : '')} role="group" aria-label={label}>
+        <span className="tbn">{text}</span>
+        <span className={'tag' + (done ? ' ok' : '')}>{done ? 'Done' : `${parts.filter((x) => x.checked).length} of ${parts.length}`}</span>
+        {parts.map(({ id, name, checked, day }) => (
+          <label className="tbs" key={id}>
+            <input type="checkbox" className="form-check-input" checked={checked} disabled={!may} onChange={(e) => onChange(id, e.target.checked)} />
+            <span>{name}{checked && day && <span className="tbd">{day}</span>}</span>
+          </label>
+        ))}
+      </div>
+    </td>
+  )
+}
+
 /** The day an entry was added, read only; older entries have none. */
 export const AddedOn = ({ day }) => <td className={'tbd add' + (day ? '' : ' none')}>{day ?? '—'}</td>
 
