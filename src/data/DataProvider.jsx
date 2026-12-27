@@ -9,6 +9,7 @@ import { createOutbox, settleOutbox } from './outbox.js'
 import { DataContext, useData, useSession, useToast } from './contexts.js'
 import { makeCan } from '../logic/access.js'
 import { withSubs } from '../logic/progress.js'
+import { REPORT_TEXTS } from '../logic/report.js'
 import { setupAccess } from './setupAccess.js'
 import { projectsFor, useLostAccess, useRoles } from './useAccess.js'
 
@@ -225,8 +226,26 @@ const useChat = () => useLive(useAllowed('chat', 'chat'), () => query(collection
 /** The newest `max` changes; undefined while loading */
 const useLog = (max) => useLive(useAllowed('history', 'log/' + max), () => query(collection(db, 'log'), orderBy('at', 'desc'), limit(max)))
 
-/** Every change from the start of a YYYY-MM-DD day on, the newest first; undefined while loading */
-const useLogSince = (day) => useLive(useAllowed('history', 'log/since/' + day), () => query(collection(db, 'log'), where('at', '>=', new Date(day + 'T00:00')), orderBy('at', 'desc')))
+/** What the report needs of the history from the start of a YYYY-MM-DD day on, the newest first; undefined while loading, null when refused. */
+function useLogSince(day, projectId) {
+  const { can } = useData()
+  const all = can.may('history')
+  const [got, setGot] = useState({})
+  const key = can.may('report', projectId) && `${all}/${projectId}/${day}`
+  useEffect(() => {
+    if (!key) return
+    const since = where('at', '>=', new Date(day + 'T00:00')), log = collection(db, 'log')
+    // who may not see the whole history can only ask for these entries, of one project
+    const queries = all ? [query(log, since, orderBy('at', 'desc'))] : REPORT_TEXTS.map(([from, to]) => query(log, where('projectId', '==', projectId), where('text', '>=', from), where('text', '<', to), since))
+    const put = (i, list) => setGot((old) => ({ key, lists: { ...(old.key === key && old.lists), [i]: list } }))
+    const stops = queries.map((q, i) => listen(q, (snap) => put(i, toList(snap)), () => put(i, null)))
+    return () => stops.forEach((stop) => stop())
+  }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
+  const lists = got.key === key ? Object.values(got.lists) : []
+  if (lists.includes(null)) return null
+  if (lists.length < (all ? 1 : REPORT_TEXTS.length)) return undefined
+  return lists.flat().sort((a, b) => b.at - a.at)
+}
 
 /** undefined while loading, and for anyone who may not see them */
 const useInvoices = (projectId) =>

@@ -6,7 +6,7 @@ const can = (member, rules, projects = [{ id: 'p', people: ['me'] }, { id: 'q', 
   makeCan({ id: 'me', ...member }, rules ? [{ id: 'r', rules }] : [], projects)
 
 test('starting values', () => {
-  expect(RULES).toHaveLength(23)
+  expect(RULES).toHaveLength(24)
   expect(STARTING_ROLES.map((r) => r.name)).toEqual(['Admin', 'Project manager', 'Manager', 'Supervisor'])
   for (const r of STARTING_ROLES) for (const k of ['seeInvoices', 'invoices', 'seeVo', 'vo']) expect(r.rules).not.toHaveProperty(k) // private until the admin decides
   expect(Object.keys(role('supervisor').rules).sort()).toEqual(['chat', 'comment', 'irSubmit', 'seeComments', 'seeContractors', 'tick'])

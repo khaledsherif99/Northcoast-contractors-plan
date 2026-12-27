@@ -4,6 +4,9 @@ import { percentOf, projectProgress, subsOf } from './progress.js'
 
 export const DAYS = 7
 
+/** How the history begins the entries that the report reads: from, and up to but without. firestore.rules has the same list. */
+export const REPORT_TEXTS = [['IR ', 'IR!'], ['deadline of ', 'deadline of!'], ['marked done', 'marked donf'], ['reopened', 'reopenee']]
+
 /** The day `n` days after a YYYY-MM-DD day; before it when n is negative. */
 export const dayAfter = (day, n) => new Date(Date.parse(day) + n * 864e5).toISOString().slice(0, 10)
 

@@ -26,7 +26,7 @@ export default function NavBar({ projectId, master }) {
           {can.admin && <button className="chip wide" type="button" onClick={() => open('people')}>People</button>}
         </nav>
         <SyncBadge online={online} waiting={waiting} />
-        {can.may('history') && projects.length > 0 && <MenuButton text="Report" icon={<Sheet />} popup="report" projectId={projectId} />}
+        {can.may('report') && projects.length > 0 && <MenuButton text="Report" icon={<Sheet />} popup="report" projectId={projectId} />}
         {projectId && <MenuButton text="Project" icon={<Building />} section="project" projectId={projectId} />}
         {['history', 'addProjects', 'contractorList'].some((rule) => can.may(rule)) && <MenuButton text="App" icon={<Sliders />} section="app" />}
         <MenuButton text="Account" icon={<Person />} section="account" />

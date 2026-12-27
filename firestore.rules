@@ -194,6 +194,12 @@ service cloud.firestore {
       return p == null || sees(projectOf(p)) || creating(p);
     }
     function mine() { return resource.data.by == email(); }
+    // the entries the weekly report reads, the same list as REPORT_TEXTS in src/logic/report.js: no comments, invoices or VO
+    function forReport() {
+      let t = resource.data.text;
+      return (t >= 'IR ' && t < 'IR!') || (t >= 'deadline of ' && t < 'deadline of!')
+        || (t >= 'marked done' && t < 'marked donf') || (t >= 'reopened' && t < 'reopenee');
+    }
 
     match /members/{id} {
       allow get: if request.auth != null && ((id == email() && (resource == null || resource.data.uid == request.auth.uid)) || admin());
@@ -293,6 +299,7 @@ service cloud.firestore {
       allow get: if (resource == null || mine()) && active();
       allow list: if mine() && active();
       allow read: if admin() || has('history');
+      allow list: if forReport() && hasOn('report', projectOf(resource.data.projectId));
       allow create: if admin() || (asMyself(['projectId']) && active() && aboutMine());
     }
     match /chat/{id} {

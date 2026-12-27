@@ -34,7 +34,8 @@ export default function Report({ projectId, onClose }) {
   const [chosen, setChosen] = useState('')
   const today = todayIso()
   const week = weekOf(chosen, today)
-  const log = useLogSince(logFrom(week, today))
+  const answer = useLogSince(logFrom(week, today), id)
+  const log = answer ?? undefined
   const project = projects.find((p) => p.id === id)
   if (!project) return <Popup title="Weekly report" onClose={onClose}><p className="empty">This project is not there any more.</p></Popup>
   const report = weekReport(id, data, log, today, week)
@@ -57,6 +58,7 @@ export default function Report({ projectId, onClose }) {
         </div>
         {report.begins && <p className="ban" role="status">The history begins on {day(report.begins, { day: 'numeric', month: 'long', year: 'numeric' })}. {missing ? 'There is no report for this week.' : 'What was finished before that day is not here.'}</p>}
         {report.later > 0 && !missing && <p className="hint">{works(report.later)} got a deadline after this week, or a new one, and the one before is not known. They are not counted as late.</p>}
+        {answer === null && <p className="ban" role="alert">The history could not be read, so the report is not complete. Ask an admin.</p>}
         {!online && <p className="ban" role="status">You are offline. Finished works may be missing.</p>}
         {text && (
           <div className="rpa">

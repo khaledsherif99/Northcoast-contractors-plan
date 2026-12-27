@@ -49,7 +49,7 @@ test('the popup shows it and offers WhatsApp', () => {
   const { data } = show(<Report projectId="p" onClose={() => {}} />, week())
   expect(screen.getByRole('dialog', { name: 'Alpha, weekly report' })).toBeVisible()
   expect(screen.getByText('21 December to 27 December 2026')).toBeVisible()
-  expect(data.useLogSince).toHaveBeenLastCalledWith('2026-12-21')
+  expect(data.useLogSince).toHaveBeenLastCalledWith('2026-12-21', 'p')
   expect(within(screen.getByRole('region', { name: 'Late, by contractor' })).getByText('2 days late')).toBeVisible()
   expect(within(screen.getByRole('region', { name: 'Finished, by villa' })).getAllByRole('listitem')).toHaveLength(2)
   expect(screen.queryByText(/due/i)).toBeNull()
@@ -66,14 +66,21 @@ test('another project can be chosen, and nothing is sent while it loads', async 
   expect(screen.getByRole('dialog', { name: 'Beta, weekly report' })).toBeVisible()
   expect(screen.getByText('Nothing is late.')).toBeVisible()
 })
-test('the icon opens it, for those who may see the history', async () => {
+test('the icon opens it', async () => {
   const { user, open } = show(<NavBar projectId="p" />)
   await user.click(screen.getByRole('button', { name: 'Report' }))
   expect(open).toHaveBeenCalledWith('report', { projectId: 'p' })
 })
-test('without the history there is no icon', () => {
-  show(<NavBar projectId="p" />, makeData({ role: 'supervisor', rules: { history: false } }))
-  expect(screen.queryByRole('button', { name: 'Report' })).toBeNull()
+test.each([[{ report: true }, true], [{ history: true }, false], [{}, false]])('a supervisor with %o has the icon: %s', (rules, there) => {
+  show(<NavBar projectId="p" />, makeData({ role: 'supervisor', rules }))
+  expect(!!screen.queryByRole('button', { name: 'Report' })).toBe(there)
+})
+test('says so when the history is refused, and sends nothing', () => {
+  const data = week()
+  data.useLogSince = () => null
+  show(<Report projectId="p" onClose={() => {}} />, data)
+  expect(screen.getByRole('alert')).toHaveTextContent('The history could not be read')
+  expect(screen.queryByRole('link', { name: 'Send by WhatsApp' })).toBeNull()
 })
 
 // an old week: 13 to 19 December
@@ -123,7 +130,7 @@ test('a chosen date shows its week, and the last 7 days come back', async () => 
   const { user } = show(<Report projectId="p" onClose={() => {}} />, data)
   fireEvent.change(screen.getByLabelText('Week of'), { target: { value: '2026-12-16' } })
   expect(screen.getByText('13 December to 19 December 2026')).toBeVisible()
-  expect(data.useLogSince).toHaveBeenLastCalledWith('2026-09-14')
+  expect(data.useLogSince).toHaveBeenLastCalledWith('2026-09-14', 'p')
   expect(screen.getByText('Block works')).toBeVisible()
   expect(screen.queryByText('of the project done')).toBeNull()
   expect(decodeURIComponent(screen.getByRole('link', { name: 'Send by WhatsApp' }).href)).toContain('Late at the end of the week: 0')

@@ -10,6 +10,7 @@ export const RULES = [
   rule('see', 'seeVo', 'VO list', inside),
   rule('see', 'chat', 'Team chat, read and write'),
   rule('see', 'history', 'Everyone’s History', { note: 'Shows names of projects and contractors, invoice codes, parts of VO texts, and parts of comments' }),
+  rule('see', 'report', 'Weekly report', { ...inside, note: 'Only what was done and the deadlines, of their projects. Contractor names need their own rule' }),
   rule('do', 'tick', 'Tick works, steps and sub-steps', inside),
   rule('do', 'irSubmit', 'Mark IR submitted', inside),
   rule('do', 'irApprove', 'Mark IR approved', { ...inside, needs: ['irSubmit'] }),

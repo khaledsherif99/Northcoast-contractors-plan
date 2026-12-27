@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest'
 import { assertFails, assertSucceeds } from '@firebase/rules-unit-testing'
 import { collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore'
 import { RULES } from '../../src/logic/access.js'
+import { REPORT_TEXTS } from '../../src/logic/report.js'
 import { dbFor, people, seed, setRole, startEnv } from './env.js'
 
 let env
@@ -24,6 +25,8 @@ const invoice = { code: 'B-2', name: 'Paint', head: false, prep: false, sub: fal
 const vo = { text: 'Move the door', site: false, sd: false, qs: false, approved: false, addedOn: '2026-12-20' }
 const project = { name: 'New', description: '', createdBy: me, people: [me] }
 
+const reportQuery = (db, p, [from, to]) => query(collection(db, 'log'), where('projectId', '==', p), where('text', '>=', from), where('text', '<', to), where('at', '>=', new Date(2020, 0, 1)))
+
 // one real thing that each rule allows; `also`: the rule it needs
 const ROWS = [
   ['seeContractors', 'list contractors', (db) => getDocs(collection(db, 'contractors'))],
@@ -31,6 +34,7 @@ const ROWS = [
   ['chat', 'read', (db) => getDocs(collection(db, 'chat'))],
   ['chat', 'write', (db) => setDoc(doc(db, 'chat/h2'), words())],
   ['history', 'read all', (db) => getDocs(collection(db, 'log'))],
+  ...REPORT_TEXTS.map((range) => ['report', `read “${range[0]}”`, (db, p) => getDocs(reportQuery(db, p, range))]),
   ['tick', 'tick', (db, p) => change(db, p, { done: true })],
   ['comment', 'comment', (db, p) => setDoc(doc(db, `projects/${p}/comments/m2`), { unitId: 'u1', tradeId: null, ...words() })],
   ['works', 'add a work', (db, p) => setDoc(doc(db, `projects/${p}/works/w2`), { ...blank, ...stamp() })],
@@ -80,7 +84,7 @@ describe.each(ROWS)('$key: $what', (row) => {
     await assertSucceeds(row.act(as('manager'), 'p1'))
   })
   test('off, with every other rule on', async () => {
-    await setRole(env, 'manager', { ...others, [row.key]: false })
+    await setRole(env, 'manager', { ...others, [row.key]: false, ...(row.key === 'report' && { history: false }) }) // the whole history has those entries too
     await assertFails(row.act(as('manager'), 'p1'))
   })
   if (!row.rule.project) return
@@ -264,4 +268,24 @@ test('an approved IR can be taken back only by someone who may approve', async (
   await assertFails(change(as('manager'), 'p1', { irSubmitted: false, irApproved: false }))
   await setRole(env, 'manager', { irSubmit: true, irApprove: true })
   await assertSucceeds(change(as('manager'), 'p1', { irSubmitted: false, irApproved: false }))
+})
+
+describe('the report alone', () => {
+  const put = (id, text, projectId = 'p1') => env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'log', id), { by: people.admin, name: 'Admin', at: new Date(2026, 11, 20), text, projectId }))
+  beforeEach(() => setRole(env, 'manager', { report: true }))
+  test('gives the entries it needs', async () => {
+    await put('r1', 'marked done: Plastering · 1A'); await put('r2', 'commented on 1A: secret'); await put('r3', 'marked done: Plastering · 1A', 'p2')
+    expect((await assertSucceeds(getDocs(reportQuery(as('manager'), 'p1', REPORT_TEXTS[2])))).docs.map((d) => d.id)).toEqual(['r1'])
+  })
+  test('nothing else of the history', async () => {
+    const log = collection(as('manager'), 'log'), of = where('projectId', '==', 'p1')
+    await put('r2', 'commented on 1A: secret')
+    await assertFails(getDocs(log))
+    await assertFails(getDocs(query(log, of)))
+    await assertFails(getDocs(query(log, of, where('text', '>=', 'c'), where('text', '<', 'e'))))
+    await assertFails(getDocs(query(log, of, where('text', '>=', 'marked done'))))
+    await assertFails(getDocs(query(log, where('text', '>=', 'marked done'), where('text', '<', 'marked donf'))))
+    await assertFails(getDoc(doc(as('manager'), 'log/r2')))
+  })
+  test('nothing of a project of others', () => assertFails(getDocs(reportQuery(as('manager'), 'p2', REPORT_TEXTS[2]))))
 })

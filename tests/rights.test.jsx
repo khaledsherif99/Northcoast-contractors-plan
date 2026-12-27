@@ -48,6 +48,7 @@ describe.each([
   ['comment', 'comment box', unit, label('Comment'), openWork('Block works')],
   ['chat', 'Chat', <Main />, button('💬 Chat')],
   ['history', 'History', <Main />, button('History')],
+  ['report', 'Report', <Main />, button('Report')],
   ['tick', 'tick a work', unit, button('Reopen: Block works')],
   ['tick', 'tick a step', unit, button('Mark done: Final walls'), openWork('Electric')],
   ['irSubmit', 'IR submitted', unit, label('IR submitted'), openWork('Electric')],
