@@ -17,17 +17,17 @@ function week() {
 beforeEach(() => vi.useFakeTimers({ now: new Date(2026, 11, 27, 9), toFake: ['Date'] }))
 afterEach(() => vi.useRealTimers())
 
-test('the report has what was finished, what is late and what is due', () => {
+test('the report has what was finished and what is late, not what is still to come', () => {
   const r = weekReport('p', week(), LOG, '2026-12-27')
-  expect(r).toMatchObject({ from: '2026-12-21', to: '2026-12-27', counts: { done: 2, late: 1, next: 1 } })
+  expect(r).toMatchObject({ from: '2026-12-21', to: '2026-12-27', })
+  expect(r.counts).toEqual({ done: 2, late: 1 })
   expect(r.late).toEqual([{ title: 'Ann Lee & Bob Roy', count: 1, rows: [{ name: 'Plastering – Final walls', note: '2 days late', units: ['1A'] }] }])
   expect(r.done).toEqual([{ title: 'Unit 1A', count: 2, rows: [{ name: 'Block works', note: 'Ann Lee', units: ['1A'] }, { name: 'Plastering – First fix', note: 'Ann Lee', units: ['1A'] }] }])
-  expect(r.next).toEqual([{ title: '2027-01-02', count: 1, rows: [{ name: 'Painting', note: 'No contractor yet', units: ['2A'] }] }])
 })
-test.each([['2026-12-26', 1, 0], ['2026-12-27', 0, 1], ['2027-01-02', 0, 1], ['2027-01-03', 0, 0]])('a deadline on %s: late %i, due %i', (deadline, late, next) => {
+test.each([['2026-12-26', 1], ['2026-12-27', 0]])('a deadline on %s: late %i', (deadline, late) => {
   const data = makeData()
   data.works.p[4].deadline = deadline
-  expect(weekReport('p', data, [], '2026-12-27').counts).toMatchObject({ late, next })
+  expect(weekReport('p', data, [], '2026-12-27').counts.late).toBe(late)
 })
 test('one that was reopened is not finished, and nothing is claimed while the history loads', () => {
   const data = week()
@@ -41,7 +41,7 @@ test('the same work late in two entrances is one row', () => {
   const r = weekReport('p', data, LOG, '2026-12-27')
   expect(r.late).toEqual([{ title: 'Ann Lee & Bob Roy', count: 2, rows: [{ name: 'Plastering – Final walls', note: '2 days late', units: ['1A', '2A'] }] }])
   expect(reportText('Alpha', '21 to 27 December', r)).toBe([
-    '*Alpha, weekly report*', '21 to 27 December', '', 'Finished: 2', 'Late: 2', 'Due in the next 7 days: 1', `Project done: ${r.percent}%`, '',
+    '*Alpha, weekly report*', '21 to 27 December', '', 'Finished: 2', 'Late: 2', `Project done: ${r.percent}%`, '',
     '*Late*', 'Ann Lee & Bob Roy:', '- Plastering – Final walls: 1A, 2A (2 days late)', '', '*Finished*', 'Unit 1A:', '- Block works', '- Plastering – First fix',
   ].join('\n'))
 })
@@ -52,7 +52,7 @@ test('the popup shows it and offers WhatsApp', () => {
   expect(data.useLogSince).toHaveBeenLastCalledWith('2026-12-21')
   expect(within(screen.getByRole('region', { name: 'Late, by contractor' })).getByText('2 days late')).toBeVisible()
   expect(within(screen.getByRole('region', { name: 'Finished, by villa' })).getAllByRole('listitem')).toHaveLength(2)
-  expect(within(screen.getByRole('region', { name: 'Due next, by day' })).getByText('Saturday 2 January')).toBeVisible()
+  expect(screen.queryByText(/due/i)).toBeNull()
   expect(decodeURIComponent(screen.getByRole('link', { name: 'Send by WhatsApp' }).href)).toContain('*Alpha, weekly report*')
 })
 test('another project can be chosen, and nothing is sent while it loads', async () => {

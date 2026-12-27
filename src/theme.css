@@ -407,17 +407,16 @@ main{touch-action:pan-y pinch-zoom}main .pb,main .chips,main .tblw{touch-action:
 .bdg.nw{background:var(--bad);text-align:center}.nwt{color:var(--bad);font-weight:600}.nws{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-top:10px}.nws .sub{flex-basis:100%}
 .hq{display:block;width:100%;min-height:44px;margin:4px 0 10px}.hq~.chip{margin-top:12px}
 .rpt{display:grid;gap:16px}.rpt .hq{margin:0}.rpa{display:flex;flex-wrap:wrap;gap:8px}.rpa .chip{display:inline-flex;align-items:center;color:var(--fg);text-decoration:none}.rpa a.chip{background:var(--ac);border-color:var(--ac);color:var(--sf);font-weight:500}
-.rpn{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0}.rpn div{display:flex;flex-direction:column-reverse;justify-content:flex-end;padding:12px 14px;border-radius:14px;background:var(--sf2)}.rpn dd{margin:0;font-size:28px;line-height:1.1;font-weight:600}.rpn dt{font-size:13px;font-weight:400;color:var(--mu)}.rpn .bad dd,.rpt small.bad{color:var(--bad)}
+.rpn{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0}.rpn div{display:flex;flex-direction:column-reverse;justify-content:flex-end;padding:12px 14px;border-radius:14px;background:var(--sf2)}.rpn dd{margin:0;font-size:28px;line-height:1.1;font-weight:600}.rpn dt{font-size:13px;font-weight:400;color:var(--mu)}.rpn .bad dd,.rpt small.bad{color:var(--bad)}
 .rpp h3{margin:0 0 8px;font-size:17px;font-weight:600}.rpp .blk{gap:0;margin:0}.rpg{padding:12px 0}.rpg+.rpg{border-top:1px solid var(--ln)}.rpg h4{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0 0 6px;font-size:15px;font-weight:600}.rpg h4 small{flex:none;font-weight:500}
 .rpg ul{display:grid;gap:8px;margin:0;padding:0;list-style:none}.rpg li{display:flex;justify-content:space-between;gap:14px;font-size:14px}.rpg li>span{min-width:0;overflow-wrap:anywhere}.rpg small{color:var(--mu);font-size:13px}.rpg li small{display:block}.rpg li b{flex:0 1 auto;max-width:45%;font-weight:500;text-align:end}
-@media(min-width:760px){.rpn{grid-template-columns:repeat(4,1fr)}}
 @media print{
  @page{size:A4;margin:14mm}
  body:has(.rpt)>:not(.modal){display:none!important}
  body:has(.rpt){--bg:#fff;--sf:#fff;--sf2:#fff;--fg:#13202b;--mu:#4f5f6c;--ln:#c4d2d2;--bad:#b3261e;background:#fff!important;overflow:visible!important;padding:0!important}
  .modal:has(.rpt),.modal:has(.rpt) :is(.modal-dialog,.modal-content){display:block!important;position:static!important;height:auto!important;max-height:none!important;max-width:none!important;width:auto!important;margin:0!important;padding:0!important;overflow:visible!important;box-shadow:none!important;border-radius:0!important;transform:none!important;animation:none!important}
  .modal:has(.rpt) :is(.ib,.rpa,select){display:none!important}.modal:has(.rpt) :is(.ph2,.pbody){position:static;padding:0}
- .rpt{gap:12px;padding-top:12px}.rpn{grid-template-columns:repeat(4,1fr)}.rpn div,.rpp .blk{border:1px solid var(--ln);border-radius:8px}.rpn dd{font-size:22px}.rpp .blk{padding:0 12px}.rpg{padding:7px 0;break-inside:avoid}.rpg ul{gap:3px}.rpg li{font-size:12px}.rpg small,.rpn dt{font-size:11px}.rpg li small{display:inline;margin-inline-start:8px}.rpp h3{break-after:avoid;font-size:15px}
+ .rpt{gap:12px;padding-top:12px}.rpn div,.rpp .blk{border:1px solid var(--ln);border-radius:8px}.rpn dd{font-size:22px}.rpp .blk{padding:0 12px}.rpg{padding:7px 0;break-inside:avoid}.rpg ul{gap:3px}.rpg li{font-size:12px}.rpg small,.rpn dt{font-size:11px}.rpg li small{display:inline;margin-inline-start:8px}.rpp h3{break-after:avoid;font-size:15px}
 }
 
 /* the top bar stays on one line with the Report icon: icons over their names, and on phones the count sits on the corner of Chat */

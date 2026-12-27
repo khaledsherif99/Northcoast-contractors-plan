@@ -7,14 +7,14 @@ import Popup from '../ui/Popup.jsx'
 const day = (iso, options) => new Date(iso + 'T00:00').toLocaleDateString('en-GB', options)
 const works = (n) => `${n} work${n === 1 ? '' : 's'}`
 
-function Part({ title, list, empty, name = (x) => x, bad }) {
+function Part({ title, list, empty, bad }) {
   return (
     <section className="rpp" aria-label={title}>
       <h3>{title}</h3>
       {!list ? <p className="empty">Loading…</p> : !list.length ? <p className="empty">{empty}</p> : (
         <div className="blk">{list.map((g) => (
           <div className="rpg" key={g.title}>
-            <h4><span dir="auto">{name(g.title)}</span> <small className={bad ? 'bad' : ''}>{works(g.count)}</small></h4>
+            <h4><span dir="auto">{g.title}</span> <small className={bad ? 'bad' : ''}>{works(g.count)}</small></h4>
             <ul>{g.rows.map((r) => (
               <li key={r.name + r.note}><span><span dir="auto">{r.name}</span><small className={bad ? 'bad' : ''} dir="auto">{r.note}</small></span>{r.units.length > 0 && <b>{r.units.join(', ')}</b>}</li>
             ))}</ul>
@@ -25,7 +25,7 @@ function Part({ title, list, empty, name = (x) => x, bad }) {
   )
 }
 
-/** What was finished in the last 7 days, what is late, and what is due in the next 7. */
+/** What was finished in the last 7 days, and what is late. */
 export default function Report({ projectId, onClose }) {
   const data = useData()
   const toast = useToast()
@@ -59,12 +59,10 @@ export default function Report({ projectId, onClose }) {
         <dl className="rpn">
           <div><dt>finished in {DAYS} days</dt><dd>{counts.done ?? '…'}</dd></div>
           <div className={counts.late ? 'bad' : ''}><dt>late now</dt><dd>{counts.late}</dd></div>
-          <div><dt>due in the next {DAYS} days</dt><dd>{counts.next}</dd></div>
           <div><dt>of the project done</dt><dd>{report.percent}%</dd></div>
         </dl>
         <Part title="Late, by contractor" list={report.late} empty="Nothing is late." bad />
         <Part title={`Finished, by ${project.unitWord}`} list={report.done && report.done.map((g) => ({ ...g, rows: g.rows.map((r) => ({ ...r, units: [] })) }))} empty={`Nothing was marked done in the last ${DAYS} days.`} />
-        <Part title="Due next, by day" list={report.next} name={(iso) => day(iso, { weekday: 'long', day: 'numeric', month: 'long' })} empty={`No deadline in the next ${DAYS} days.`} />
       </div>
     </Popup>
   )
