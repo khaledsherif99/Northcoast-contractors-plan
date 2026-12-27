@@ -8,7 +8,7 @@ import { MAX_SUBS, moved, named, planEverywhere, planUndo, same } from '../logic
 import { hasStages, STAGES, stagesOf } from '../logic/invoices.js'
 import { planMasterUndo, stateOf } from '../logic/masterUndo.js'
 import { mergeOrder } from '../logic/order.js'
-import { neededSubs, subsOf } from '../logic/progress.js'
+import { isIr, neededSubs, subsOf } from '../logic/progress.js'
 import { checksOf, partsOf, VO_CHECKS } from '../logic/vo.js'
 import { whileOnline } from './online.js'
 
@@ -99,6 +99,11 @@ export function makeActions({ db, member, data, onCommit }) {
   const subMap = (p, names, start = 0) => Object.fromEntries(names.map((name, i) => [inside(p, 'works').id, { name, order: start + i }]))
   // each one is its own field, so two people adding at the same time keep both
   const asFields = (subs) => Object.fromEntries(Object.entries(subs).map(([id, sub]) => ['subs.' + id, sub]))
+  // what the sub-steps that stay say about a step. The rules let this finish one only when nothing at all is left open
+  const doneWith = (w, subs) => {
+    const needed = neededSubs(subs)
+    return needed.length ? { done: subs.every((s) => s.done) || (w.done && needed.every((s) => s.done)) } : {}
+  }
   const nextSub = (w) => Math.max(-1, ...subsOf(w).map((s) => s.order)) + 1
   // firestore.rules lets only an admin create a step that already has a contractor
   const defaultOf = (p, tradeId) => (member.role === 'admin' && tradesOf(p).find((t) => t.id === tradeId)?.contractorIds) || []
@@ -199,12 +204,14 @@ export function makeActions({ db, member, data, onCommit }) {
     addSubs(p, w, texts) {
       notApproved(w)
       const names = newSubs(w, texts)
-      saveWork(p, w, `added sub-steps to ${where(p, w)}: ${names.join(', ')}`, { ...asFields(subMap(p, names, nextSub(w))), done: false })
+      saveWork(p, w, `added sub-steps to ${where(p, w)}: ${names.join(', ')}`, { ...asFields(subMap(p, names, nextSub(w))), ...(!names.every(isIr) && { done: false }) })
     },
     setSubDone(p, w, sub, done) {
       notApproved(w)
+      const ticks = { subDone: done ? arrayUnion(sub.id) : arrayRemove(sub.id) }
+      if (isIr(sub.name)) return saveWork(p, w, `${sub.name} ${done ? 'ticked' : 'taken back'}: ${where(p, w)}`, ticks)
       const all = neededSubs(subsOf(w)).every((s) => (s.id === sub.id ? done : s.done))
-      saveWork(p, w, `${done ? 'marked done' : 'reopened'}: ${sub.name}, ${where(p, w)}`, { subDone: done ? arrayUnion(sub.id) : arrayRemove(sub.id), done: all })
+      saveWork(p, w, `${done ? 'marked done' : 'reopened'}: ${sub.name}, ${where(p, w)}`, { ...ticks, done: all })
     },
     renameSub(p, w, sub, text) {
       const name = named(text)
@@ -217,10 +224,8 @@ export function makeActions({ db, member, data, onCommit }) {
     },
     removeSub(p, w, sub) {
       const rest = subsOf(w).filter((s) => s.id !== sub.id)
-      // the rules let a removal finish a step only when nothing is left open, also no IR approval
-      const done = rest.every((s) => s.done) || (w.done && neededSubs(rest).every((s) => s.done))
       saveWork(p, w, `removed sub-step: ${sub.name}, ${where(p, w)}`, {
-        [`subs.${sub.id}`]: deleteField(), subDone: arrayRemove(sub.id), ...(rest.length && { done }),
+        [`subs.${sub.id}`]: deleteField(), subDone: arrayRemove(sub.id), ...doneWith(w, rest),
       })
     },
     /** The same step and sub-steps for one work in every unit that has it. What is already there is not added twice. Returns what undoEverywhere needs. */
@@ -241,7 +246,7 @@ export function makeActions({ db, member, data, onCommit }) {
           subs: Object.fromEntries(Object.entries(subs).map(([id, sub]) => [id, sub.name])), ...(!c.work && { contractorIds }),
         })
         if (!c.work) return b.set(ref, { ...newWork(c.unitId, trade.id, step, c.order, contractorIds), ...(names.length && { subs }) })
-        b.update(ref, { ...(c.step && { step: c.step }), ...asFields(subs), done: false, ...stamp() })
+        b.update(ref, { ...(c.step && { step: c.step }), ...asFields(subs), ...((c.step || !c.names.every(isIr)) && { done: false }), ...stamp() })
       })
       return items
     },
@@ -253,11 +258,11 @@ export function makeActions({ db, member, data, onCommit }) {
         if (item.kind === 'new') return b.delete(ref)
         const change = item.kind === 'split'
           ? { step: '', done: false, subs: deleteField(), subDone: deleteField() }
-          : { ...Object.fromEntries(added.map((s) => ['subs.' + s.id, deleteField()])), ...(rest.length && { done: rest.every((s) => s.done) }) }
+          : { ...Object.fromEntries(added.map((s) => ['subs.' + s.id, deleteField()])), ...doneWith(work, rest) }
         b.update(ref, { ...change, ...stamp() })
       })
       // a tick is its own right, so it is its own write
-      const again = undo.filter(({ item, rest }) => item.done && !rest.length)
+      const again = undo.filter(({ item, work, rest }) => item.done && !work.done && !neededSubs(rest).length)
       if (mayTick) saveAll(p, `marked done again after undoing: ${label}`, again, (b, { work }) => b.update(inside(p, 'works', work.id), { done: true, ...stamp() }))
       return { undone: undo.length, kept, open: mayTick ? 0 : again.length }
     },

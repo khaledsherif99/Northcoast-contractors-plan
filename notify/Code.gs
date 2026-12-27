@@ -13,11 +13,10 @@ const NEW = 10 * 60 * 1000 // a message older than this is not announced any mor
 
 const isDay = (text) => /^\d{4}-\d\d-\d\d$/.test(text) && !Number.isNaN(Date.parse(text))
 
-/** With sub-steps, their ticks alone say whether a step is done, as in the app: all but the approval of the IR. */
+/** With sub-steps, their ticks alone say whether a step is done, as in the app: all but those of the IR. */
 function isDone(work) {
-  const subs = Object.entries(work.subs || {}).filter(([, sub]) => sub.name)
-  const needed = subs.filter(([, sub]) => !/^\s*IR\s+approv(e|ed|al)\s*$/i.test(sub.name))
-  return subs.length ? (needed.length ? needed : subs).every(([id]) => (work.subDone || []).includes(id)) : work.done === true
+  const needed = Object.entries(work.subs || {}).filter(([, sub]) => sub.name && !/^\s*IR\s+(submit|submitted|submission|approve|approved|approval)\s*$/i.test(sub.name))
+  return needed.length ? needed.every(([id]) => (work.subDone || []).includes(id)) : work.done === true
 }
 
 /** The same rule as dueStatus in src/logic/dates.js. */

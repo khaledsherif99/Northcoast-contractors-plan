@@ -12,10 +12,10 @@ export function DueTag({ left, always }) {
 export function StartTag({ days: n }) {
   return <span className="tag">{n ? `Starts in ${days(n)}` : 'Not started'}</span>
 }
-/** `n`: how many finished steps still wait for the approval of their IR. */
-export function ApprovalTag({ n }) {
-  if (!n) return null
-  return <span className="tag amb">{n > 1 ? `${n} IR approvals` : 'IR approval'} missing</span>
+/** `missing`: what the IR of a finished step still needs, from irMissing(). */
+export function IrTag({ missing }) {
+  if (!missing.length) return null
+  return <span className="tag amb">IR {missing.join(' and ')} required</span>
 }
 export function PostponedTag({ times }) {
   if (!times) return null

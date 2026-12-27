@@ -1,6 +1,6 @@
 import { daysLeft, todayIso } from './dates.js'
 import { listWorks } from './followUp.js'
-import { neededSubs, percentOf, projectProgress, subsOf } from './progress.js'
+import { isIr, neededSubs, percentOf, projectProgress, subsOf } from './progress.js'
 
 export const DAYS = 7
 
@@ -38,13 +38,14 @@ function eventsOf({ name, unit }, log) {
 /** A work as it was at the end of a day: later changes are taken back. deadline is undefined when it was set later and nothing tells what it was. */
 function asOf({ work }, events, to) {
   const later = events.filter((e) => e.day > to)
-  const subs = subsOf(work), ticked = new Set(subs.filter((s) => s.done).map((s) => s.name))
+  const subs = neededSubs(subsOf(work)), ticked = new Set(subs.filter((s) => s.done).map((s) => s.name))
   let done = work.done
   for (const e of later) {
-    if (e.sub) ticked[e.what === 'reopened' ? 'add' : 'delete'](e.sub)
+    // until 27/12/2026 the ticks of the IR finished a step that has nothing else
+    if (e.sub && (subs.length || !isIr(e.sub))) ticked[e.what === 'reopened' ? 'add' : 'delete'](e.sub)
     else if (e.what) done = e.what === 'reopened'
   }
-  if (subs.length) done = neededSubs(subs).every((s) => ticked.has(s.name))
+  if (subs.length) done = subs.every((s) => ticked.has(s.name))
   const known = later.some((e) => e.deadline) ? events.find((e) => e.deadline && e.day <= to)?.deadline : work.deadline
   return { done, deadline: known === 'none' ? null : known }
 }
@@ -78,7 +79,6 @@ export function weekReport(projectId, data, log, today, week = weekOf('', today)
   const list = listWorks(projectId, data, today).sort(byUnit).map((x) => {
     const events = entries && eventsOf(x, entries)
     const needed = neededSubs(subsOf(x.work)).map((s) => s.name)
-    // an approval that comes later does not finish the work a second time
     const finishes = (e) => e.what === 'marked done' && (!e.sub || !needed.length || needed.includes(e.sub))
     const then = now ? x.work : events && asOf(x, events, to)
     return { ...x, then, left: then?.deadline ? daysLeft(then.deadline, to) : 0, ticked: events?.some((e) => finishes(e) && e.day >= from && e.day <= to) }

@@ -9,16 +9,17 @@ export const subsOf = (work) =>
     .map(([id, sub]) => ({ id, ...sub, done: (work.subDone ?? []).includes(id) }))
     .sort(byOrder)
 
-/** The sub-steps that finish a step: all of them but the approval of the IR, which comes later. An approval alone counts. */
-export const neededSubs = (subs) => {
-  const needed = subs.filter((s) => !/^\s*IR\s+approv(e|ed|al)\s*$/i.test(s.name))
-  return needed.length ? needed : subs
-}
+const IR = /^\s*IR\s+(?:(submit|submitted|submission)|approve|approved|approval)\s*$/i
+/** A sub-step about the inspection request. It never holds the step: a missing one is only shown. */
+export const isIr = (name) => IR.test(name)
+
+/** The sub-steps that finish a step: all but those of the IR. Without any, the step has its own tick. */
+export const neededSubs = (subs) => subs.filter((s) => !isIr(s.name))
 
 /** A step with sub-steps is done when the needed ones are, also when two people ticked the last ones at the same time. */
 export const withSubs = (work) => {
-  const subs = subsOf(work)
-  return subs.length ? { ...work, done: neededSubs(subs).every((s) => s.done) } : work
+  const subs = neededSubs(subsOf(work))
+  return subs.length ? { ...work, done: subs.every((s) => s.done) } : work
 }
 
 export const stepShare = (work) => {
@@ -26,8 +27,13 @@ export const stepShare = (work) => {
   return subs.length ? subs.filter((s) => s.done).length / subs.length : work.done ? 1 : 0
 }
 
-/** Done, and its IR is not approved yet. */
-export const waitsApproval = (work) => work.done && !work.irApproved && (work.irSubmitted === true || subsOf(work).some((s) => !s.done))
+/** What is missing of the IR of a finished step: 'Submit', 'Approve', both or nothing. */
+export function irMissing(work, tradeName) {
+  if (!work.done || work.irApproved) return []
+  const subs = subsOf(work).filter((s) => isIr(s.name))
+  if (subs.length) return ['Submit', 'Approve'].filter((what) => subs.some((s) => !s.done && (IR.exec(s.name)[1] ? 'Submit' : 'Approve') === what))
+  return work.irSubmitted ? ['Approve'] : hasIr(tradeName, work.step) ? ['Submit', 'Approve'] : []
+}
 
 export function buildRows(works, trades, unitId, today) {
   const groups = new Map() // not Map.groupBy: older iPhones lack it
@@ -95,7 +101,7 @@ export function weightShares(trades) {
 export const hasIr = (tradeName, step) => /^\s*electric/i.test(tradeName ?? '') && /^\s*first fix\s*$/i.test(step)
 
 /** The IR is ticked in the sub-steps, so it is not asked for a second time. */
-export const irInside = (work) => subsOf(work).some((s) => /^\s*IR\s+(submi|approv)/i.test(s.name))
+export const irInside = (work) => subsOf(work).some((s) => isIr(s.name))
 
 export const PROBLEM = 3 // postponed this many times
 

@@ -26,15 +26,20 @@ test('a step with sub-steps opens instead of being ticked, and its sub-steps are
   await user.type(screen.getByLabelText('Add sub-step to Final walls'), 'Sand{Enter}')
   expect(data.actions.addSubs).toHaveBeenCalledWith('p', data.works.p[3], ['Sand'])
 })
-test('a work finished without its IR approval says so in the list and on its step', async () => {
+test('a step with only the IR under it is ticked by itself, and what is missing of the IR shows in the list and on the step', async () => {
   const data = makeData()
-  for (const w of data.works.p.filter((x) => x.unitId === '1A' && x.tradeId === data.works.p[3].tradeId)) Object.assign(w, { done: true, subs: { s: { name: 'IR Submit', order: 0 }, a: { name: 'IR Approve', order: 1 } }, subDone: ['s'] })
+  const steps = data.works.p.filter((x) => x.unitId === '1A' && x.tradeId === data.works.p[3].tradeId)
+  steps.forEach((w, i) => Object.assign(w, { done: i > 0, subs: { s: { name: 'IR Submit', order: 0 }, a: { name: 'IR Approve', order: 1 } }, subDone: i > 1 ? ['s'] : [] }))
   const { user } = show(<Unit projectId="p" unitId="1A" onClose={() => {}} />, data)
   const row = screen.getByRole('button', { name: /^Plastering/ })
-  expect(row).toHaveTextContent(/\d IR approvals missing/)
-  expect(row.closest('.grp')).toHaveTextContent(/^Done/)
+  expect(row).toHaveTextContent('IR Submit and Approve required')
   await user.click(row)
-  expect(within(screen.getByRole('group', { name: 'Final walls' })).getByText('IR approval missing')).toBeVisible()
+  const step = (w) => within(screen.getByRole('group', { name: w.step }))
+  expect(step(steps[0]).queryByText(/required/)).toBeNull()
+  expect(step(steps[1]).getByText('IR Submit and Approve required')).toBeVisible()
+  expect(step(steps[2]).getByText('IR Approve required')).toBeVisible()
+  await click(user, 'Mark done: ' + steps[0].step)
+  expect(data.actions.setDone).toHaveBeenCalledWith('p', steps[0], true)
 })
 test('the electric first fix asks for the IR once: in its sub-steps when it has them there, unless an approval must be taken back', async () => {
   const ir = { s: { name: 'IR Submit', order: 0 }, a: { name: 'IR Approved', order: 1 } }

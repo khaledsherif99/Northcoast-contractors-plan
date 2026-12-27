@@ -400,24 +400,35 @@ describe('sub-steps', () => {
     expect(names(s)).toEqual([['Pipes', true], ['Wires', true]])
     expect((await list(s.db, 'projects/p1/works'))[0].done).toBe(true)
   })
-  test('the submission of the IR finishes a step; its approval changes nothing, and stays open when another one is removed', async () => {
+  test('the IR neither finishes nor reopens a step, also when it is added, ticked or left alone', async () => {
     const s = await begin()
     s.actions.addSteps('p1', s.unit, s.row(), ['First fix'])
     await s.settle()
-    await s.do((a, w) => a.addSubs('p1', w, ['IR Submit', 'IR Approve', 'Photos']))
     const stored = async () => (await list(s.db, 'projects/p1/works'))[0].done
+    const both = async (who) => [w1(who).done, await stored()]
+    await s.do((a, w) => a.addSubs('p1', w, ['IR Submit', 'IR Approve']))
     const sup = await begin('supervisor', 'Super')
-    for (const i of [2, 0]) await sup.do((a, w) => a.setSubDone('p1', w, subsOf(w)[i], true))
-    expect([w1(sup).done, await stored()]).toEqual([true, true])
+    for (const i of [0, 1]) await sup.do((a, w) => a.setSubDone('p1', w, subsOf(w)[i], true))
+    expect(await both(sup)).toEqual([false, false])
+    await sup.do((a, w) => a.setDone('p1', w, true))
+    for (const i of [0, 1]) await sup.do((a, w) => a.setSubDone('p1', w, subsOf(w)[i], false))
+    expect(await both(sup)).toEqual([true, true])
+    await s.settle()
+    await s.do((a, w) => a.addSubs('p1', w, ['Photos'])) // anything else holds it
+    expect(await both(s)).toEqual([false, false])
+    await sup.settle()
+    await sup.do((a, w) => a.setSubDone('p1', w, subsOf(w)[2], true))
+    expect(await both(sup)).toEqual([true, true])
     await s.settle()
     await s.do((a, w) => a.removeSub('p1', w, subsOf(w)[2]))
-    expect([w1(s).done, await stored()]).toEqual([true, true])
-    for (const value of [true, false]) {
-      await sup.do((a, w) => a.setSubDone('p1', w, subsOf(w)[1], value))
-      expect([w1(sup).done, await stored()]).toEqual([true, true])
-    }
-    await sup.do((a, w) => a.setSubDone('p1', w, subsOf(w)[0], false))
-    expect([w1(sup).done, await stored()]).toEqual([false, false])
+    expect(await both(s)).toEqual([true, true])
+    const items = s.actions.addEverywhere('p1', s.state.trades.p1[0], 'First fix', ['IR Submitted'])
+    await s.settle()
+    expect(await both(s)).toEqual([true, true])
+    expect(s.actions.undoEverywhere('p1', 'First fix', items, true)).toMatchObject({ undone: 1, open: 0 })
+    await s.settle()
+    expect(await both(s)).toEqual([true, true])
+    expect(subsOf(w1(s)).map((x) => x.name)).toEqual(['IR Submit', 'IR Approve'])
   })
   test('renamed, moved, refused twice, and gone with the step', async () => {
     const s = await withTwo()

@@ -9,7 +9,7 @@ import { subsOf } from './progress.js'
 
 export const ticksOf = (work) => {
   const subs = subsOf(work)
-  return subs.length ? subs.filter((s) => s.done).length : work.done ? 1 : 0
+  return subs.filter((s) => s.done).length || (work.done ? 1 : 0)
 }
 
 function put(map, name, { order, unit, project, ticks }) {

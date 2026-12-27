@@ -120,12 +120,14 @@ test('sub-steps ticked since are taken back', () => {
   expect(old(data, [on('2026-12-21', `marked done: Right, ${walls}`), left, START]).counts).toEqual({ done: 0, late: 1 })
   expect(old(data, [on('2026-12-17', `marked done: Right, ${walls}`), left, START]).counts).toEqual({ done: 1, late: 0 })
 })
-test('a step is finished in the week of its IR submission, not again when the approval comes', () => {
+test('the ticks of the IR finish nothing now, but did until 27/12/2026', () => {
   const data = makeData()
   Object.assign(data.works.p[3], { deadline: '2026-12-15', done: true, subs: { s: { name: 'IR Submit', order: 0 }, a: { name: 'IR Approve', order: 1 } }, subDone: ['s', 'a'] })
-  const approved = (day) => on(day, `marked done: IR Approve, ${walls}`)
-  expect(old(data, [approved('2026-12-21'), on('2026-12-14', `marked done: IR Submit, ${walls}`), START]).counts).toEqual({ done: 1, late: 0 })
-  expect(old(data, [approved('2026-12-14'), on('2026-12-07', `marked done: IR Submit, ${walls}`), START]).counts).toEqual({ done: 0, late: 0 })
+  const said = (day, text) => on(day, `${text}${walls}`)
+  expect(old(data, [said('2026-12-14', 'marked done: IR Submit, '), START]).counts).toEqual({ done: 1, late: 0 })
+  expect(old(data, [said('2026-12-21', 'marked done: IR Submit, '), START]).counts).toEqual({ done: 0, late: 1 })
+  expect(old(data, [said('2026-12-21', 'IR Approve ticked: '), said('2026-12-14', 'marked done: '), START]).counts).toEqual({ done: 1, late: 0 })
+  expect(old(data, [said('2026-12-14', 'IR Approve ticked: '), said('2026-12-07', 'marked done: '), START]).counts).toEqual({ done: 0, late: 0 })
 })
 test('a week from before the history has no report, and nothing is claimed while it loads', () => {
   expect(old(makeData(), [on('2026-12-24', 'created project Alpha')]).begins).toBe('2026-12-24')

@@ -1,5 +1,5 @@
 import { sameIds } from './contractors.js'
-import { subsOf } from './progress.js'
+import { isIr, subsOf } from './progress.js'
 
 export const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase()
 
@@ -38,7 +38,7 @@ export function planEverywhere(works, tradeId, step, subs, onlyExisting = false)
     // a work without steps becomes its first step and keeps its contractor and dates
     const work = list.find((w) => !w.step) ?? null
     return [{ unitId, work, step, names: subs, order: Math.max(0, ...list.map((w) => w.order)) + 1, reopens: list.every((w) => w.done) }]
-  }).map((c) => ({ ...c, reopens: c.reopens ?? c.work.done }))
+  }).map((c) => ({ ...c, reopens: c.reopens ?? (c.work.done && !c.names.every(isIr)) }))
 }
 
 /**

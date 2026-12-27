@@ -2,13 +2,13 @@ import { useState } from 'react'
 import { useData, useRun, useToast } from '../data/contexts.js'
 import { daysLeft, started, startsIn, todayIso } from '../logic/dates.js'
 import { namesOf } from '../logic/contractors.js'
-import { hasIr, irInside, stepShare, subsOf, waitsApproval } from '../logic/progress.js'
+import { hasIr, irInside, irMissing, neededSubs, stepShare, subsOf } from '../logic/progress.js'
 import { useClearDates } from '../ui/clearDates.jsx'
 import { AddRow, ContractorInput, DateInput, SavedInput } from '../ui/fields.jsx'
 import { Chevron } from '../ui/icons.jsx'
 import Popup from '../ui/Popup.jsx'
 import SlideNav from '../ui/SlideNav.jsx'
-import { ApprovalTag, DueTag, PostponedTag, StartTag } from '../ui/Tags.jsx'
+import { DueTag, IrTag, PostponedTag, StartTag } from '../ui/Tags.jsx'
 import Tick from '../ui/Tick.jsx'
 import Comments from './Comments.jsx'
 import EditSteps from './EditSteps.jsx'
@@ -81,8 +81,8 @@ function Step({ projectId, work, tradeName }) {
   const names = namesOf(work.contractorIds, contractors)
   const subs = subsOf(work)
   const mayTick = can.may('tick', projectId)
-  // with sub-steps, their ticks finish it
-  const tick = () => (subs.length ? setOpen(true) : run(() => actions.setDone(projectId, work, !work.done)))
+  // with sub-steps, their ticks finish it; those of the IR do not
+  const tick = () => (neededSubs(subs).length ? setOpen(true) : run(() => actions.setDone(projectId, work, !work.done)))
   return (
     <div className={'stpc' + (open ? ' open' : '')} role="group" aria-label={work.step}>
       <div className="rr">
@@ -92,7 +92,7 @@ function Step({ projectId, work, tradeName }) {
           <span className="sm">
             {can.may('seeContractors') && <span dir="auto">{names || 'Not assigned yet'}</span>}
             {subs.length > 0 && <span className="tag">{subs.filter((s) => s.done).length} of {subs.length} sub-steps</span>}
-            <ApprovalTag n={waitsApproval(work) ? 1 : 0} />
+            <IrTag missing={irMissing(work, tradeName)} />
             {work.note && <span className="tag">{work.note}</span>}
             <Countdown work={work} />
             <PostponedTag times={work.postponed} />

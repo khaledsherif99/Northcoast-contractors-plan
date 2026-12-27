@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { subsOf, withSubs, buildRows, projectProgress, unitFlags, unitProgress, waitsApproval, weightShares, percentOf } from '../src/logic/progress.js'
+import { subsOf, withSubs, buildRows, projectProgress, unitFlags, unitProgress, irMissing, weightShares, percentOf } from '../src/logic/progress.js'
 
 const today = '2026-12-15'
 let n = 0
@@ -88,17 +88,19 @@ test.each([[0, 0], [0.004, 0], [0.12, 12], [0.9974, 99], [0.99999, 99], [1, 100]
   expect(percentOf(share)).toBe(shown)
 })
 
-test.each(['IR Approve', 'IR Approved', ' ir approval '])('a step is done without "%s", and says that it is missing', (name) => {
-  const subs = { s: { name: 'IR Submit', order: 0 }, a: { name, order: 1 } }
-  const step = (subDone, more) => withSubs(work('plas', 'First fix', false, { subs, subDone, ...more }))
-  expect(rows([step(['s'])])[0]).toMatchObject({ share: 1, done: true })
-  expect(rows([step(['a'])])[0]).toMatchObject({ share: 0, done: false })
-  expect([step([]), step(['a']), step(['s']), step(['s', 'a'])].map(waitsApproval)).toEqual([false, false, true, false])
-  expect(withSubs(work('plas', 'First fix', false, { subs: { a: subs.a }, subDone: [] })).done).toBe(false)
+test('the IR never finishes or holds a step; what is missing of it is told once the step is done', () => {
+  const subs = { s: { name: 'IR Submit', order: 0 }, a: { name: 'IR Approved', order: 1 } }
+  const step = (done, subDone, more) => withSubs(work('plas', 'First fix', done, { subs, subDone, ...more }))
+  for (const ticks of [[], ['s'], ['a'], ['s', 'a']]) for (const done of [true, false]) expect(rows([step(done, ticks)])[0]).toMatchObject({ done, share: done ? 1 : 0 })
+  expect([[], ['s'], ['a'], ['s', 'a']].map((ticks) => irMissing(step(true, ticks)))).toEqual([['Submit', 'Approve'], ['Approve'], ['Submit'], []])
+  expect(irMissing(step(false, []))).toEqual([])
+  expect(irMissing(step(true, [], { subs: { s: subs.s } }))).toEqual(['Submit'])
+  const mixed = { ...subs, x: { name: 'Pipes', order: 2 } }
+  expect([step(true, ['s', 'a'], { subs: mixed }).done, step(false, ['x'], { subs: mixed }).done]).toEqual([false, true])
 })
-test('the IR of the electric first fix is missing its approval only once it is submitted and the step is done', () => {
-  const at = (done, irSubmitted, irApproved) => waitsApproval(work('el', 'First fix', done, { irSubmitted, irApproved }))
-  expect([at(true, true, false), at(true, true, true), at(false, true, false), at(true)]).toEqual([true, false, false, false])
+test('the IR boxes of the electric first fix are missed in the same way', () => {
+  const at = (done, more, trade = 'Electric') => irMissing(work('el', 'First fix', done, more), trade)
+  expect([at(true), at(true, { irSubmitted: true }), at(true, { irSubmitted: true, irApproved: true }), at(false, { irSubmitted: true }), at(true, {}, 'Plumbing')]).toEqual([['Submit', 'Approve'], ['Approve'], [], [], []])
 })
 test('a step with sub-steps counts partly, and is done when all are', () => {
   const subs = { a: { name: 'Wires', order: 1 }, b: { name: 'Pipes', order: 0 }, gone: { order: 2 } }

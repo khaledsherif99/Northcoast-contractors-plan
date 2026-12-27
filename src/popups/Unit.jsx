@@ -2,14 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import { useData, useRun } from '../data/contexts.js'
 import { differs, namesOf, sameIds } from '../logic/contractors.js'
 import { todayIso } from '../logic/dates.js'
-import { buildRows, currentOf, percentOf, PROBLEM, unitProgress, waitsApproval } from '../logic/progress.js'
+import { buildRows, currentOf, irMissing, neededSubs, percentOf, PROBLEM, subsOf, unitProgress } from '../logic/progress.js'
 import { useClearDates } from '../ui/clearDates.jsx'
 import ConfirmButton from '../ui/ConfirmButton.jsx'
 import NewCount from '../ui/NewCount.jsx'
 import ContractorPick from '../ui/ContractorPick.jsx'
 import { Chevron, Pencil } from '../ui/icons.jsx'
 import Popup from '../ui/Popup.jsx'
-import { ApprovalTag, DueTag, PostponedTag } from '../ui/Tags.jsx'
+import { DueTag, IrTag, PostponedTag } from '../ui/Tags.jsx'
 import Tick from '../ui/Tick.jsx'
 import SlideNav from '../ui/SlideNav.jsx'
 import Comments from './Comments.jsx'
@@ -83,7 +83,7 @@ export default function Unit({ projectId, unitId, onGo, onClose }) {
 
   // the order on the screen now: a tick may move a work to another group, and must not change what comes next
   const openWork = (tradeId, blocked) => setInner({ name: 'work', tradeId, blocked, order: GROUPS.flatMap(([, belongs]) => shown.filter(belongs)).map((r) => r.tradeId) })
-  const tick = (r) => (r.hasSteps ? openWork(r.tradeId, !r.done) : run(() => actions.setDone(p, r.steps[0], !r.done)))
+  const tick = (r) => (r.steps.length > 1 || neededSubs(subsOf(r.steps[0])).length ? openWork(r.tradeId, !r.done) : run(() => actions.setDone(p, r.steps[0], !r.done)))
 
   return (
     <Popup title={unit.title} subtitle={`${percent}% done · ${rows.filter((r) => r.done).length} of ${rows.length} works`} onClose={onClose} sheet wide>
@@ -123,7 +123,7 @@ export default function Unit({ projectId, unitId, onGo, onClose }) {
                       )}
                       {/* only what needs attention; the rest is in the popup of the work */}
                       <DueTag left={r.daysLeft} />
-                      <ApprovalTag n={r.steps.filter(waitsApproval).length} />
+                      <IrTag missing={['Submit', 'Approve'].filter((what) => r.steps.some((s) => irMissing(s, r.name).includes(what)))} />
                       {r.postponed >= PROBLEM && <PostponedTag times={r.postponed} />}
                       {on(r.tradeId).length > 0 && <span className="tag nt">{on(r.tradeId).length} comment{on(r.tradeId).length > 1 && 's'}</span>}
                     </span>
