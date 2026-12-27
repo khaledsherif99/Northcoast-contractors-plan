@@ -41,12 +41,12 @@ function Card({ project, index }) {
 
 const FIRST = 4
 
-/** What is late or due within 3 days, in every project, the latest first. */
+/** What is late or due today, in every project, the latest first. What is due after today is in This week. */
 function FollowUp({ projects }) {
   const data = useData()
   const [all, setAll] = useState(false)
   const today = todayIso()
-  const list = projects.flatMap((project) => listWorks(project.id, data, today).filter((x) => x.status).map((x) => ({ ...x, project }))).sort((a, b) => a.left - b.left)
+  const list = projects.flatMap((project) => listWorks(project.id, data, today).filter((x) => x.status && x.left <= 0).map((x) => ({ ...x, project }))).sort((a, b) => a.left - b.left)
   const late = list.filter((x) => x.status === 'late').length
   const openUnit = (x) => {
     askUnit(x.unit.id)
@@ -55,14 +55,14 @@ function FollowUp({ projects }) {
   return (
     <section className="fu" aria-labelledby="hfu">
       <h2 className="hs" id="hfu">Needs follow-up</h2>
-      {!list.length ? <p className="empty">Nothing is late or due in the next 3 days.</p> : (
+      {!list.length ? <p className="empty">Nothing is late or due today.</p> : (
         <>
-          <p className="sub">{[late && `${late} late`, list.length > late && `${list.length - late} due within 3 days`].filter(Boolean).join(', ')}</p>
+          <p className="sub">{[late && `${late} late`, list.length > late && `${list.length - late} due today`].filter(Boolean).join(', ')}</p>
           <ul className="ful">
             {(all ? list : list.slice(0, FIRST)).map((x) => (
               <li key={x.project.id + x.work.id}>
                 <button type="button" className={'fur ' + x.status} onClick={() => openUnit(x)}>
-                  <span className="fud"><b>{Math.abs(x.left)}</b><span>{x.status === 'late' ? (x.left === -1 ? 'day late' : 'days late') : x.left === 1 ? 'day left' : 'days left'}</span></span>
+                  <span className="fud"><b>{Math.abs(x.left)}</b><span>{x.status === 'late' ? (x.left === -1 ? 'day late' : 'days late') : 'days left'}</span></span>
                   <span className="fut"><b dir="auto">{x.name}</b><span dir="auto">{x.project.name}, {x.unit.title}</span>{(x.person || !x.work.contractorIds.length) && <span dir="auto">{x.person ?? 'Not assigned yet'}</span>}</span>
                 </button>
               </li>

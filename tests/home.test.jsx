@@ -60,15 +60,17 @@ test('every project is on the page at once, and a tap opens it', async () => {
   await user.click(part('Projects').getByRole('button', { name: /^Gamma/ }))
   expect(location.hash).toBe('#/r/plan')
 })
-test('the follow-up list has what is late or due soon, the latest first, and opens that unit', async () => {
+test('the follow-up list has what is late or due today, the latest first, and opens that unit', async () => {
   const data = makeData()
-  const [, , , walls, paint] = data.works.p
-  Object.assign(walls, { start: day(-20), deadline: day(2), contractorIds: ['c2'] })
+  const [first, , , walls, paint] = data.works.p
+  Object.assign(first, { start: day(-20), deadline: day(1), done: false }) // tomorrow: not on Home yet
+  Object.assign(walls, { start: day(-20), deadline: day(0), contractorIds: ['c2'] })
   Object.assign(paint, { start: day(-20), deadline: day(-9) })
   const { user } = show(<Home />, data)
   expect(part('Needs follow-up').getAllByRole('button').map((b) => b.textContent)).toEqual([
-    '9days latePaintingAlpha, Unit 2ANot assigned yet', '2days leftPlastering – Final wallsAlpha, Unit 1ABob Roy',
+    '9days latePaintingAlpha, Unit 2ANot assigned yet', '0days leftPlastering – Final wallsAlpha, Unit 1ABob Roy',
   ])
+  expect(part('Needs follow-up').getByText('1 late, 1 due today')).toBeVisible()
   await user.click(part('Needs follow-up').getByRole('button', { name: /Painting/ }))
   expect(location.hash).toBe('#/p/week')
   expect(wantedUnit()).toBe('2A')
@@ -82,5 +84,5 @@ test('who may not see contractors is not told that a work has none', () => {
 })
 test('nothing late says so', () => {
   show(<Home />)
-  expect(screen.getByText('Nothing is late or due in the next 3 days.')).toBeVisible()
+  expect(screen.getByText('Nothing is late or due today.')).toBeVisible()
 })
