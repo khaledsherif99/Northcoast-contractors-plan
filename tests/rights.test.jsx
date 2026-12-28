@@ -46,7 +46,7 @@ describe.each([
   ['seeComments', 'comments in a work', unit, button('Send'), openWork('Block works')],
   ['seeComments', 'heading in a work', unit, text(/everyone sees the name/), openWork('Block works')],
   ['comment', 'comment box', unit, label('Comment'), openWork('Block works')],
-  ['chat', 'Chat', <Main />, button('💬 Chat')],
+  ['chat', 'Chat', <Main />, button('Chat')],
   ['history', 'History', <Main />, button('History')],
   ['report', 'Report', <Main />, button('Report')],
   ['tick', 'tick a work', unit, button('Reopen: Block works')],

@@ -45,7 +45,7 @@ test('a table with the text, a box for each check and the day it was added', () 
   expect(row('VO 1').getByText('—')).toBeVisible()
   // Arabic reads right to left
   expect(row('VO 2').getByText('تعديل المطبخ')).toHaveAttribute('dir', 'auto')
-  expect(row('VO 2').getByText('2026-12-19')).toBeVisible()
+  expect(row('VO 2').getByText('19/12/2026')).toBeVisible()
   expect(['Site Working Instruction', 'Submission', 'Approved'].map((c) => row('VO 1').getByLabelText(`${c} for VO 1`).checked)).toEqual([true, false, false])
 })
 test('S.D and Q.S are done when the two boxes under them are ticked', async () => {
@@ -55,14 +55,14 @@ test('S.D and Q.S are done when the two boxes under them are ticked', async () =
   expect(boxes(group('S.D', 'VO 1'))).toEqual(['Done', true, true]) // ticked before it had boxes
   expect(boxes(group('Q.S', 'VO 1'))).toEqual(['0 of 2', false, false])
   expect(boxes(group('S.D', 'VO 2'))).toEqual(['1 of 2', true, false])
-  expect(group('S.D', 'VO 2').getByText('2026-12-21')).toBeVisible()
+  expect(group('S.D', 'VO 2').getByText('21/12/2026')).toBeVisible()
   await user.click(group('S.D', 'VO 2').getByLabelText('Approve'))
   expect(d.actions.setVoCheck).toHaveBeenCalledWith('p', expect.objectContaining(list[1]), 'sdAppr', true)
 })
 test('the day a box was ticked is under it, only while it is ticked', () => {
   show(<Vo projectId="p" />, data())
   const day = (check, name) => row(name).getByLabelText(`${check} for ${name}`).closest('td').querySelector('.tbd')?.textContent
-  expect(day('Site Working Instruction', 'VO 2')).toBe('2026-12-20')
+  expect(day('Site Working Instruction', 'VO 2')).toBe('20/12/2026')
   expect(day('Approved', 'VO 2')).toBeUndefined() // a day left from an earlier tick is not shown
   expect(day('Site Working Instruction', 'VO 1')).toBeUndefined() // ticked before the dates
   expect(screen.getAllByRole('columnheader').slice(1, 6).every((h) => h.classList.contains('tbc'))).toBe(true) // titles centred over the boxes

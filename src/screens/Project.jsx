@@ -5,6 +5,7 @@ import { shrinkImage } from '../logic/image.js'
 import { buildRows, percentOf, projectProgress, unitFlags } from '../logic/progress.js'
 import Unit from '../popups/Unit.jsx'
 import { navigate } from '../ui/history.js'
+import { Camera } from '../ui/icons.jsx'
 import NewCount from '../ui/NewCount.jsx'
 import { askUnit, wantedUnit } from '../ui/openUnit.js'
 import { useSlide } from '../ui/useSlide.js'
@@ -35,7 +36,7 @@ function Photo({ project, slot, index, plan }) {
     <div className={'ph' + (index ? '' : ' big')} style={style}>
       {can.may('details', project.id) && (
         <label className="cam" title={`Change photo ${index + 1}`}>
-          📷<input className="visually-hidden" type="file" accept="image/*" aria-label={`Change photo ${index + 1}`} onChange={change} />
+          <Camera /><input className="visually-hidden" type="file" accept="image/*" aria-label={`Change photo ${index + 1}`} onChange={change} />
         </label>
       )}
     </div>

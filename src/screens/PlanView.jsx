@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import { useData } from '../data/contexts.js'
 import { mainContractor, shortName } from '../logic/contractors.js'
 import { todayIso } from '../logic/dates.js'
@@ -36,17 +36,39 @@ const Key = ({ items }) => (
 
 const article = (word) => (/^(?!uni)[aeiou]/i.test(word) ? 'an ' : 'a ') + word
 
+const computer = () => globalThis.matchMedia?.('(min-width:1080px)')
+const onResize = (changed) => {
+  const query = computer()
+  query?.addEventListener('change', changed)
+  return () => query?.removeEventListener('change', changed)
+}
+const EDGE = 100 // what stays of the turned plan around the units
+
 export default function PlanView({ project, onUnit, selected }) {
   const { units, works, trades, contractors, can, newComments, useImage } = useData()
   const [picked, setTrade] = useState(null)
   const [mode, setMode] = useState('progress')
+  const [fit, setFit] = useState(false)
+  const big = useSyncExternalStore(onResize, () => computer()?.matches === true)
   const names = can.may('seeContractors')
   const id = project.id
   const inUse = usedTrades(trades[id], works[id])
   const trade = inUse.some((t) => t.id === picked) ? picked : null // its last unit may lose it meanwhile
   const image = useImage(id, 'plan')
   const today = todayIso()
-  const wide = project.planWidth > project.planHeight * 1.3
+  const { planWidth, planHeight } = project
+  const wide = planWidth > planHeight * 1.3
+  // a tall plan is several screens long; turned to the right it fits on one, but only on a computer it can still be read
+  const mayFit = big && planHeight > planWidth * 1.5 && units[id].length > 0
+  const turned = mayFit && fit
+  const place = ({ x, y, w, h }) => (turned ? { x: planHeight - y - h, y: x, w: h, h: w } : { x, y, w, h })
+  const ends = units[id].map((u) => place(u.rect))
+  /** The part along one side: [where it starts, how long it is]. */
+  const part = (at, size, all) => {
+    const start = Math.max(0, Math.min(...ends.map((r) => r[at])) - EDGE)
+    return [start, Math.min(all, Math.max(...ends.map((r) => r[at] + r[size])) + EDGE) - start]
+  }
+  const [[left, width], [top, height]] = turned ? [part('x', 'w', planHeight), part('y', 'h', planWidth)] : [[0, planWidth], [0, planHeight]]
 
   const list = units[id].map((unit) => {
     const rows = buildRows(works[id], trades[id], unit.id, today)
@@ -63,7 +85,7 @@ export default function PlanView({ project, onUnit, selected }) {
       : [...mains.map((c, i) => [PEOPLE[i % PEOPLE.length], nameOf(c)]), [NOBODY, 'Not assigned']]
 
   return (
-    <section className="view" id="v-plan">
+    <section className={'view' + (turned ? ' fit' : '')} id="v-plan">
       <div className="panel pick1">
       <div className="cb show">
         Show
@@ -85,15 +107,19 @@ export default function PlanView({ project, onUnit, selected }) {
       )}
       <Key key={trade ?? mode} items={legend} />
       </div>
+      <div className="fitr">
       <p className="hint">{wide && <span className="swipe">Swipe the plan sideways to see everything. </span>}Tap {article(project.unitWord)} to {trade ? 'open it' : 'see its works'}.</p>
+      {mayFit && <button className="chip" type="button" aria-pressed={turned} onClick={() => setFit(!fit)}>Fit the whole plan</button>}
+      </div>
       <div className="pb">
-        <div className="plan" style={{ minWidth: wide ? 640 : undefined, aspectRatio: `${project.planWidth}/${project.planHeight}` }}>
-          {image && <img src={image} alt={project.name + ' master plan'} />}
-          <svg viewBox={`0 0 ${project.planWidth} ${project.planHeight}`}>
+        <div className="plan" style={{ minWidth: wide ? 640 : undefined, aspectRatio: `${width}/${height}` }}>
+          {image && !turned && <img src={image} alt={project.name + ' master plan'} />}
+          <svg viewBox={`${left} ${top} ${width} ${height}`}>
+            {image && turned && <image href={image} width={planWidth} height={planHeight} preserveAspectRatio="none" transform={`translate(${planHeight} 0) rotate(90)`} />}
             {list.map(({ unit, rows, flags }) => {
-              const { x, y, w, h } = unit.rect
+              const { x, y, w, h } = place(unit.rect)
               const { color, label } = fillFor(rows, { trade, mode, contractors, mains, names })
-              const size = Math.min(w * 0.185, h * 0.25)
+              const size = Math.min(w * (turned ? 0.34 : 0.185), h * 0.25)
               const radius = size / 2
               const marked = flags.late > 0 || flags.problem > 0
               const news = (newComments[id] ?? []).filter((c) => c.unitId === unit.id).length

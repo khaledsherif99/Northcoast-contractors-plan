@@ -58,13 +58,13 @@ test('a table with a row for each invoice and a column for each stage', () => {
 test('the day a stage was ticked is under its box, only while it is ticked', () => {
   show(<Invoices projectId="p" />, data())
   const day = (stage) => row('A-3').getByLabelText(`${stage} for A-3`).closest('td').querySelector('.tbd')?.textContent
-  expect(day('Submission')).toBe('2026-12-19')
+  expect(day('Submission')).toBe('19/12/2026')
   expect(day('Preparation On Site')).toBeUndefined() // ticked before the dates
   expect(day('Approval')).toBeUndefined()
 })
 test('the day each was added is shown, and cannot be changed; older ones show a dash', () => {
   show(<Invoices projectId="p" />, data())
-  expect(row('A-3').getByText('2026-12-18')).toBeVisible()
+  expect(row('A-3').getByText('18/12/2026')).toBeVisible()
   expect(row('A-1').getByText('—')).toBeVisible()
   expect(screen.queryByLabelText(/date|added/i)).toBeNull()
 })

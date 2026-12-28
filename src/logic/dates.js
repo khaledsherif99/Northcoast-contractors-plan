@@ -1,6 +1,9 @@
 export const todayIso = (now = new Date()) =>
   [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-')
 
+/** 2026-12-27 as people read it here: 27/12/2026. */
+export const dayFirst = (day) => day.split('-').reverse().join('/')
+
 // Date.parse reads YYYY-MM-DD as UTC, so clock changes cannot shift the count
 export const daysLeft = (deadline, today) => Math.round((Date.parse(deadline) - Date.parse(today)) / 864e5)
 

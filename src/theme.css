@@ -425,3 +425,7 @@ main{touch-action:pan-y pinch-zoom}main .pb,main .chips,main .tblw{touch-action:
 /* the top bar stays on one line with the Report icon: icons over their names, and on phones the count sits on the corner of Chat */
 @media(max-width:1079.98px){.nb .mb{width:52px;height:46px;padding:0;flex-direction:column;gap:1px;border:0;background:none}.nb .mb span{position:static;width:auto;height:auto;clip-path:none;font-size:11px;line-height:1.2}.nbi>span:empty{display:none}}
 @media(max-width:699.98px){.nbi{gap:2px;padding:6px 10px}.nb nav{gap:4px}.nb .mb{width:45px}.nb .chip{position:relative;padding:7px 8px}.nb .chip .nw{position:absolute;top:-5px;right:-5px;margin:0}}
+/* Home, Chat and camera icons; the plan turned to fit one screen */
+.nb nav .chip:not(.wide){display:inline-flex;align-items:center;gap:6px}.nb nav .chip svg{flex:none}@media(max-width:699.98px){.nb nav .chip{gap:4px}.nb nav .chip svg{width:16px;height:16px}}
+.fitr{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px}
+@media(min-width:1080px){.app:has(>.view.fit)>.lside,.app>.view.fit{grid-column:1/-1}.app:has(>.view.fit)>.lside{position:static}.app:has(>.view.fit) .hero{display:none}.app:has(>.view.fit){row-gap:14px}.fit .lot text{stroke-width:5px}}

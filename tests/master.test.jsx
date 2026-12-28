@@ -80,7 +80,7 @@ test('changes wait in the tab, survive a look at Home, and Cancel drops them wit
   await user.click(step.getByRole('button', { name: 'Remove First fix' }))
   expect(within(waiting()).getByText('2 changes waiting')).toBeVisible()
   await user.click(step.getByRole('button', { name: 'Tap again' }))
-  await user.click(screen.getByRole('button', { name: '⌂ Home' }))
+  await user.click(screen.getByRole('button', { name: 'Home' }))
   await user.click(screen.getByRole('button', { name: 'Master Plan' }))
   await user.click(within(waiting()).getByText('3 changes waiting'))
   expect(within(waiting()).getAllByRole('listitem').map((x) => x.textContent)).toEqual([

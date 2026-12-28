@@ -2,7 +2,7 @@ import { useData } from '../data/contexts.js'
 import { useOpen } from '../popups/open.js'
 import { navigate } from './history.js'
 import NewCount from './NewCount.jsx'
-import { Building, Person, Sheet, Sliders } from './icons.jsx'
+import { Bubble, Building, House, Person, Sheet, Sliders } from './icons.jsx'
 import SyncBadge from './SyncBadge.jsx'
 
 function MenuButton({ text, icon, popup = 'menu', ...props }) {
@@ -19,9 +19,9 @@ export default function NavBar({ projectId, master }) {
       <div className="nbi">
         <button className="lgb" type="button" onClick={() => navigate(null)}><img className="lgo" src={import.meta.env.BASE_URL + 'logo.png'} alt="SCAS Residential" /></button>
         <nav aria-label="Main">
-          <button className="chip" type="button" aria-current={projectId || master ? undefined : 'page'} onClick={() => navigate(null)}>⌂ Home</button>
+          <button className="chip" type="button" aria-current={projectId || master ? undefined : 'page'} onClick={() => navigate(null)}><House />Home</button>
           {can.admin && <button className="chip wide" type="button" aria-current={master ? 'page' : undefined} onClick={() => navigate('master')}>Master Plan</button>}
-          {can.may('chat') && <button className="chip" type="button" onClick={() => open('chat')}>💬 Chat<NewCount n={newChat.length} /></button>}
+          {can.may('chat') && <button className="chip" type="button" onClick={() => open('chat')}><Bubble />Chat<NewCount n={newChat.length} /></button>}
           {can.may('history') && <button className="chip wide" type="button" onClick={() => open('history')}>History</button>}
           {can.admin && <button className="chip wide" type="button" onClick={() => open('people')}>People</button>}
         </nav>

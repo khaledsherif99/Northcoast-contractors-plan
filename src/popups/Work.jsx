@@ -91,7 +91,8 @@ function Step({ projectId, work, tradeName }) {
           <span className="n" dir="auto">{work.step}{work.done && !mayTick && ' ✓'}</span>
           <span className="sm">
             {can.may('seeContractors') && <span dir="auto">{names || 'Not assigned yet'}</span>}
-            {subs.length > 0 && <span className="tag">{subs.filter((s) => s.done).length} of {subs.length} sub-steps</span>}
+            {/* finished, and only the IR is under it: the tag of the IR says what is missing */}
+            {subs.length > 0 && !(work.done && !neededSubs(subs).length) && <span className="tag">{subs.filter((s) => s.done).length} of {subs.length} sub-steps</span>}
             <IrTag missing={irMissing(work, tradeName)} />
             {work.note && <span className="tag">{work.note}</span>}
             <Countdown work={work} />

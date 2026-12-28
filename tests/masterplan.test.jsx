@@ -223,7 +223,7 @@ test('Apply asks again, warns about ticks, and leaves an Undo that survives leav
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(waiting()).toBeNull()
   rerender(<Main />, { ...data, works: { ...data.works, a: data.works.a.filter((x) => x.step !== 'First fix') } })
-  await user.click(screen.getByRole('button', { name: '⌂ Home' }))
+  await user.click(screen.getByRole('button', { name: 'Home' }))
   await user.click(screen.getByRole('button', { name: 'Master Plan' }))
   expect(screen.getByText('deleted Electric › First fix (4 units)')).toBeVisible()
   await user.click(screen.getByRole('button', { name: 'Undo' }))

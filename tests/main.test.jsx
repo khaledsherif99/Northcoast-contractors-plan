@@ -20,12 +20,12 @@ test('a project deleted by someone else closes its screens instead of crashing',
 test('the top bar stays on every screen, and only admins see History and People', async () => {
   const links = () => within(screen.getByRole('navigation', { name: 'Main' })).getAllByRole('button').map((b) => b.textContent)
   const { user, rerender } = show(<Main />)
-  expect(links()).toEqual(['⌂ Home', 'Master Plan', '💬 Chat', 'History', 'People'])
-  await user.click(screen.getByRole('button', { name: '⌂ Home' }))
-  expect(screen.getByRole('button', { name: '⌂ Home' })).toHaveAttribute('aria-current', 'page')
+  expect(links()).toEqual(['Home', 'Master Plan', 'Chat', 'History', 'People'])
+  await user.click(screen.getByRole('button', { name: 'Home' }))
+  expect(screen.getByRole('button', { name: 'Home' })).toHaveAttribute('aria-current', 'page')
   expect(screen.getByRole('heading', { name: 'Projects' })).toBeVisible()
   rerender(<Main />, makeData({ role: 'manager' }))
-  expect(links()).toEqual(['⌂ Home', '💬 Chat'])
+  expect(links()).toEqual(['Home', 'Chat'])
   await user.click(screen.getByRole('button', { name: 'App' })) // a manager may edit the contractors, which are in there
   const app = within(screen.getByRole('dialog', { name: 'App' }))
   expect(app.getByRole('button', { name: 'Contractors' })).toBeVisible()

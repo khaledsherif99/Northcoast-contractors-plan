@@ -24,7 +24,10 @@ const GROUPS = [
   ['Done', (r) => r.done, 'ok'],
 ]
 
-const FILTERS = [['Late', (r) => r.late], ...GROUPS.map(([title, belongs]) => [title, belongs])]
+/** What the IR of its finished steps still needs. */
+const missingOf = (r) => ['Submit', 'Approve'].filter((what) => r.steps.some((s) => irMissing(s, r.name).includes(what)))
+
+const FILTERS = [['Late', (r) => r.late], ...GROUPS.map(([title, belongs]) => [title, belongs]), ['IR required', (r) => missingOf(r).length > 0]]
 
 const groupOf = (r) => GROUPS.findIndex(([, belongs]) => belongs(r))
 
@@ -123,7 +126,7 @@ export default function Unit({ projectId, unitId, onGo, onClose }) {
                       )}
                       {/* only what needs attention; the rest is in the popup of the work */}
                       <DueTag left={r.daysLeft} />
-                      <IrTag missing={['Submit', 'Approve'].filter((what) => r.steps.some((s) => irMissing(s, r.name).includes(what)))} />
+                      <IrTag missing={missingOf(r)} />
                       {r.problem > 0 && <PostponedTag times={r.problem} />}
                       {on(r.tradeId).length > 0 && <span className="tag nt">{on(r.tradeId).length} comment{on(r.tradeId).length > 1 && 's'}</span>}
                     </span>
