@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useData, useRun, useToast } from '../data/contexts.js'
 import { daysLeft, started, startsIn, todayIso } from '../logic/dates.js'
 import { namesOf } from '../logic/contractors.js'
-import { hasIr, irInside, irMissing, neededSubs, stepShare, subsOf } from '../logic/progress.js'
+import { hasIr, irInside, irMissing, neededSubs, stepShare, subsOf, tickRule } from '../logic/progress.js'
 import { useClearDates } from '../ui/clearDates.jsx'
 import { AddRow, ContractorInput, DateInput, SavedInput } from '../ui/fields.jsx'
 import { Chevron } from '../ui/icons.jsx'
@@ -49,7 +49,7 @@ function Fields({ projectId, work }) {
   )
 }
 
-/** Where the inspection request of this step is. Approving it ticks the step. */
+/** Where the inspection request of this step is. It does not tick the step. */
 function Ir({ projectId, work }) {
   const { actions, can } = useData()
   const run = useRun()
@@ -95,7 +95,7 @@ function Step({ projectId, work, tradeName }) {
             <IrTag missing={irMissing(work, tradeName)} />
             {work.note && <span className="tag">{work.note}</span>}
             <Countdown work={work} />
-            <PostponedTag times={work.postponed} />
+            <PostponedTag times={work.postponed} done={work.done} />
           </span>
         </button>
         <button className="chev" type="button" tabIndex={-1} aria-hidden="true" onClick={() => setOpen(!open)}><Chevron /></button>
@@ -108,8 +108,8 @@ function Step({ projectId, work, tradeName }) {
             <div className="subs" role="group" aria-label={'Sub-steps of ' + work.step}>
               {subs.map((s) => (
                 <div className="rr" key={s.id}>
-                  {mayTick ? <Tick name={s.name} done={s.done} onClick={() => run(() => actions.setSubDone(projectId, work, s, !s.done))} /> : <span className="gap" />}
-                  <span className="n" dir="auto">{s.name}{s.done && !mayTick && ' ✓'}</span>
+                  {can.may(tickRule(s.name), projectId) ? <Tick name={s.name} done={s.done} onClick={() => run(() => actions.setSubDone(projectId, work, s, !s.done))} /> : <span className="gap" />}
+                  <span className="n" dir="auto">{s.name}{s.done && !can.may(tickRule(s.name), projectId) && ' ✓'}</span>
                 </div>
               ))}
               {can.may('subSteps', projectId) && <AddRow label={'Add sub-step to ' + work.step} placeholder="Add a sub-step" onAdd={(name) => run(() => actions.addSubs(projectId, work, [name]))} />}
@@ -148,7 +148,7 @@ function Body({ projectId, unit, row, comments, blocked }) {
         {blocked && left.length > 0 && <p className="ban" role="status">Finish all steps first. Left: {left.join(', ')}</p>}
         <section className="blk">
           <div className="rhead">
-            <h3 className="sec">{row.hasSteps ? 'Steps' : may('seeContractors') ? 'Contractor and dates' : 'Dates'} {!row.hasSteps && <><Countdown work={row.steps[0]} /> <PostponedTag times={row.postponed} /></>}</h3>
+            <h3 className="sec">{row.hasSteps ? 'Steps' : may('seeContractors') ? 'Contractor and dates' : 'Dates'} {!row.hasSteps && <><Countdown work={row.steps[0]} /> <PostponedTag times={row.postponed} done={row.done} /></>}</h3>
             {mayEdit && <button className="chip" type="button" aria-pressed={editing} onClick={() => setEditing(!editing)}>{editing ? 'Finish editing' : 'Edit steps'}</button>}
           </div>
           {!row.hasSteps && row.steps[0].note && <p className="sub" dir="auto">{row.steps[0].note}</p>}

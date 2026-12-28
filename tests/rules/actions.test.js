@@ -276,10 +276,10 @@ test('a VO is added with today’s date, ticked, corrected and removed', async (
   const db = dbFor(env, people.manager)
   const mine = async () => (await list(db, 'projects/p1/vo')).filter((v) => v.id !== 'v1')
   expect(() => s.actions.addVo('p1', '   ')).toThrow('Type the VO text first')
-  s.actions.addVo('p1', ' تعديل المطبخ ')
+  s.actions.addVo('p1', ' تعديل المطبخ ', 2)
   await s.settle()
   const [v] = await mine()
-  expect(v).toMatchObject({ text: 'تعديل المطبخ', site: false, sd: false, qs: false, approved: false, addedOn: todayIso(), updatedBy: people.manager })
+  expect(v).toMatchObject({ text: 'تعديل المطبخ', no: 2, site: false, sd: false, qs: false, approved: false, addedOn: todayIso(), updatedBy: people.manager })
   s.actions.setVoCheck('p1', v, 'sub', true)
   s.actions.saveVoText('p1', v, 'Kitchen change')
   await s.settle()
@@ -320,20 +320,23 @@ test('a supervisor submits an IR and takes it back', async () => {
     expect(ir().irSubmitted).toBe(value)
   }
 })
-test('approving an IR submits it, and taking back the submission takes back the approval', async () => {
+test('approving an IR submits it, taking back the submission takes back the approval, and the tick stays', async () => {
   const s = await open()
   const ir = () => s.state.works.p1.find((w) => w.id === 'w1')
+  expect(() => s.actions.setIr('p1', ir(), 'irApproved', true)).toThrow('Mark the step done first')
+  s.actions.setDone('p1', ir(), true)
+  await s.settle()
   s.actions.setIr('p1', ir(), 'irApproved', true)
   await s.settle()
   expect(ir()).toMatchObject({ irSubmitted: true, irApproved: true, done: true })
   s.actions.setIr('p1', ir(), 'irApproved', false)
   await s.settle()
-  expect(ir()).toMatchObject({ irSubmitted: true, irApproved: false, done: false })
+  expect(ir()).toMatchObject({ irSubmitted: true, irApproved: false, done: true })
   s.actions.setIr('p1', ir(), 'irApproved', true)
   await s.settle()
   s.actions.setIr('p1', ir(), 'irSubmitted', false)
   await s.settle()
-  expect(ir()).toMatchObject({ irSubmitted: false, irApproved: false, done: false })
+  expect(ir()).toMatchObject({ irSubmitted: false, irApproved: false, done: true })
 })
 test('a calendar address is tidied, checked, cleared, and never written in History', async () => {
   const s = await open('admin', 'Admin')
@@ -355,6 +358,8 @@ test('a calendar address is tidied, checked, cleared, and never written in Histo
 test('removing the only step clears its IR, so a new First fix starts clean', async () => {
   const s = await open()
   s.actions.addSteps('p1', s.unit, s.row(), ['First fix'])
+  await s.settle()
+  s.actions.setDone('p1', s.state.works.p1[0], true)
   await s.settle()
   s.actions.setIr('p1', s.state.works.p1[0], 'irApproved', true)
   await s.settle()
@@ -408,10 +413,19 @@ describe('sub-steps', () => {
     const both = async (who) => [w1(who).done, await stored()]
     await s.do((a, w) => a.addSubs('p1', w, ['IR Submit', 'IR Approve']))
     const sup = await begin('supervisor', 'Super')
-    for (const i of [0, 1]) await sup.do((a, w) => a.setSubDone('p1', w, subsOf(w)[i], true))
+    // a supervisor may submit, a manager also approves
+    const irTicks = async (value) => {
+      for (const [i, who] of [sup, s].entries()) {
+        await who.settle()
+        await who.do((a, w) => a.setSubDone('p1', w, subsOf(w)[i], value))
+      }
+      await sup.settle()
+    }
+    await irTicks(true)
+    expect(subsOf(w1(sup)).map((x) => x.done)).toEqual([true, true])
     expect(await both(sup)).toEqual([false, false])
     await sup.do((a, w) => a.setDone('p1', w, true))
-    for (const i of [0, 1]) await sup.do((a, w) => a.setSubDone('p1', w, subsOf(w)[i], false))
+    await irTicks(false)
     expect(await both(sup)).toEqual([true, true])
     await s.settle()
     await s.do((a, w) => a.addSubs('p1', w, ['Photos'])) // anything else holds it

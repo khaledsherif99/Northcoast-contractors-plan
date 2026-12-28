@@ -12,6 +12,20 @@ export const partsOf = (vo, [id, , parts]) => {
 /** {site, sd, qs, sub, approved}: true for each one done. One with boxes under it is done when they all are ticked. */
 export const checksOf = (vo) => Object.fromEntries(VO_CHECKS.map((check) => [check[0], check[2] ? Object.values(partsOf(vo, check)).every(Boolean) : vo[check[0]] === true]))
 
+/** The VOs by number. One from before the numbers were stored gets the first free one, in the order given. */
+export function numbered(list) {
+  const used = new Set(list.map((v) => v.no))
+  let next = 0
+  const free = () => {
+    do next++
+    while (used.has(next))
+    return next
+  }
+  return list.map((v) => ({ ...v, no: v.no ?? free() })).sort((a, b) => a.no - b.no)
+}
+/** list: from numbered() */
+export const nextNumber = (list) => (list.at(-1)?.no ?? 0) + 1
+
 /** How many VOs have each one done. */
 export const checkCounts = (list) => {
   const all = list.map(checksOf)

@@ -13,6 +13,9 @@ const IR = /^\s*IR\s+(?:(submit|submitted|submission)|approve|approved|approval)
 /** A sub-step about the inspection request. It never holds the step: a missing one is only shown. */
 export const isIr = (name) => IR.test(name)
 
+/** Which rule lets someone tick a sub-step. firestore.rules does the same. */
+export const tickRule = (name) => (!isIr(name) ? 'tick' : IR.exec(name)[1] ? 'irSubmit' : 'irApprove')
+
 /** The sub-steps that finish a step: all but those of the IR. Without any, the step has its own tick. */
 export const neededSubs = (subs) => subs.filter((s) => !isIr(s.name))
 
@@ -31,7 +34,7 @@ export const stepShare = (work) => {
 export function irMissing(work, tradeName) {
   if (!work.done || work.irApproved) return []
   const subs = subsOf(work).filter((s) => isIr(s.name))
-  if (subs.length) return ['Submit', 'Approve'].filter((what) => subs.some((s) => !s.done && (IR.exec(s.name)[1] ? 'Submit' : 'Approve') === what))
+  if (subs.length) return ['Submit', 'Approve'].filter((what) => subs.some((s) => !s.done && (tickRule(s.name) === 'irSubmit' ? 'Submit' : 'Approve') === what))
   return work.irSubmitted ? ['Approve'] : hasIr(tradeName, work.step) ? ['Submit', 'Approve'] : []
 }
 
@@ -65,6 +68,7 @@ export function buildRows(works, trades, unitId, today) {
         startsIn: later.length ? Math.min(...later) : null,
         counted: open.length > 0,
         postponed: Math.max(...steps.map((s) => s.postponed)),
+        problem: Math.max(0, ...steps.filter(isProblem).map((s) => s.postponed)), // how often the worst one was moved
       }
     })
     .sort(byOrder)
@@ -104,9 +108,11 @@ export const hasIr = (tradeName, step) => /^\s*electric/i.test(tradeName ?? '') 
 export const irInside = (work) => subsOf(work).some((s) => isIr(s.name))
 
 export const PROBLEM = 3 // postponed this many times
+/** Not once it is done: then nobody has to follow it up. */
+export const isProblem = (work) => !work.done && work.postponed >= PROBLEM
 
 export function unitFlags(rows, today) {
   const steps = rows.flatMap((r) => r.steps)
   const count = (status) => steps.filter((s) => dueStatus(s, today) === status).length
-  return { late: count('late'), soon: count('soon'), problem: steps.filter((s) => s.postponed >= PROBLEM).length }
+  return { late: count('late'), soon: count('soon'), problem: steps.filter(isProblem).length }
 }

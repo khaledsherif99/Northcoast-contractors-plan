@@ -59,8 +59,8 @@ test('counts late, due soon and problem steps', () => {
     work('plas', 'b', false, { start: '2026-12-01', deadline: '2026-12-16' }),
     work('paint', '', true, { start: '2026-11-01', deadline: '2026-12-01', postponed: 4 }),
   ])
-  expect(unitFlags(r, today)).toEqual({ late: 1, soon: 1, problem: 2 })
-  expect(r[0]).toMatchObject({ late: true, soon: true, daysLeft: -5, postponed: 3 })
+  expect(unitFlags(r, today)).toEqual({ late: 1, soon: 1, problem: 1 })
+  expect(r[0]).toMatchObject({ late: true, soon: true, daysLeft: -5, postponed: 3, problem: 3 })
 })
 
 test.each([

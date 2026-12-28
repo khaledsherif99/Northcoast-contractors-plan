@@ -1,7 +1,7 @@
 import { useData } from '../data/contexts.js'
 import { todayIso } from '../logic/dates.js'
 import { listWorks } from '../logic/followUp.js'
-import { PROBLEM } from '../logic/progress.js'
+import { isProblem } from '../logic/progress.js'
 import { DatesBack, useClearDates } from '../ui/clearDates.jsx'
 import ConfirmButton from '../ui/ConfirmButton.jsx'
 import { days } from '../ui/Tags.jsx'
@@ -14,7 +14,7 @@ export default function WeekView({ projectId, onUnit }) {
   const sections = [
     ['Overdue', 'bad', list.filter((x) => x.status === 'late'), (x) => `${days(-x.left)} late`],
     ['Due within 3 days', 'amb', list.filter((x) => x.status === 'soon'), (x) => (x.left ? `in ${days(x.left)}` : 'today')],
-    ['Problems', 'bad', list.filter((x) => x.work.postponed >= PROBLEM), (x) => `moved ${x.work.postponed}×`],
+    ['Problems', 'bad', list.filter((x) => isProblem(x.work)), (x) => `moved ${x.work.postponed}×`],
   ].filter(([, , items]) => items.length)
   return (
     <section className="view enter">

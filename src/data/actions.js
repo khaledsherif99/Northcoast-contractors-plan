@@ -125,13 +125,11 @@ export function makeActions({ db, member, data, onCommit }) {
       const approved = key === 'irApproved'
       const subs = subsOf(w)
       if (approved && value && subs.some((s) => !s.done)) throw new Error('Finish all sub-steps first')
+      // an approval locks the tick, so an open step could not be finished any more
+      if (approved && value && !w.done) throw new Error('Mark the step done first')
       const change = { irSubmitted: value || approved }
-      // an approved step is done, and open again when the approval is taken back
       if (approved || w.irApproved) change.irApproved = value && approved
-      // with sub-steps, their ticks alone say whether it is done
-      if (change.irApproved !== undefined && !subs.length) change.done = change.irApproved
-      const tick = change.done === undefined || change.done === w.done ? '' : change.done ? ', marked done' : ', reopened'
-      saveWork(p, w, `IR ${approved ? 'approved' : 'submitted'}${value ? '' : ', taken back'}${tick}: ${where(p, w)}`, change)
+      saveWork(p, w, `IR ${approved ? 'approved' : 'submitted'}${value ? '' : ', taken back'}: ${where(p, w)}`, change)
     },
     setStart(p, w, start) {
       if (start && w.deadline && start > w.deadline) throw new Error('Not saved: the start is after the deadline. Change the deadline first')
@@ -396,9 +394,10 @@ export function makeActions({ db, member, data, onCommit }) {
     },
     removeInvoice: (p, invoice) => save(p, `removed invoice ${invoice.code}`, (b) => b.delete(inside(p, 'invoices', invoice.id))),
 
-    addVo(p, value) {
+    /** no: its number, from nextNumber(); it keeps it. */
+    addVo(p, value, no) {
       const text = checkVo(value)
-      save(p, `added VO: ${short(text)}`, (b) => b.set(inside(p, 'vo'), { text, site: false, sd: false, qs: false, approved: false, addedOn: todayIso(), ...stamp() }))
+      save(p, `added VO: ${short(text)}`, (b) => b.set(inside(p, 'vo'), { text, no, site: false, sd: false, qs: false, approved: false, addedOn: todayIso(), ...stamp() }))
     },
     saveVoText(p, vo, value) {
       const text = checkVo(value)

@@ -42,6 +42,7 @@ const FIELDS = {
   vo: {
     text, site: flag, sd: flag, qs: flag, approved: flag,
     siteOn: optional(isoDay), sdOn: optional(isoDay), qsOn: optional(isoDay), approvedOn: optional(isoDay), addedOn: optional(isoDay),
+    no: optional(positive), // missing on a VO from before the numbers
     // missing until they are ticked, and on a VO from before them
     sdSub: optional(flag), sdAppr: optional(flag), qsSub: optional(flag), qsAppr: optional(flag), sub: optional(flag),
     sdSubOn: optional(isoDay), sdApprOn: optional(isoDay), qsSubOn: optional(isoDay), qsApprOn: optional(isoDay), subOn: optional(isoDay),

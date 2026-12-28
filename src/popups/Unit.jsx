@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useData, useRun } from '../data/contexts.js'
 import { differs, namesOf, sameIds } from '../logic/contractors.js'
 import { todayIso } from '../logic/dates.js'
-import { buildRows, currentOf, irMissing, neededSubs, percentOf, PROBLEM, subsOf, unitProgress } from '../logic/progress.js'
+import { buildRows, currentOf, irMissing, neededSubs, percentOf, subsOf, unitProgress } from '../logic/progress.js'
 import { useClearDates } from '../ui/clearDates.jsx'
 import ConfirmButton from '../ui/ConfirmButton.jsx'
 import NewCount from '../ui/NewCount.jsx'
@@ -68,7 +68,7 @@ export default function Unit({ projectId, unitId, onGo, onClose }) {
   const today = todayIso()
   const rows = buildRows(works[p], trades[p], unitId, today)
   // works, not steps: one work with two late steps is one work
-  const problem = rows.filter((r) => r.postponed >= PROBLEM).length
+  const problem = rows.filter((r) => r.problem).length
   const late = rows.filter((r) => r.late).length
   const matches = FILTERS.find(([name]) => name === filter)?.[1] ?? (() => true)
   const shown = rows.filter(matches)
@@ -124,7 +124,7 @@ export default function Unit({ projectId, unitId, onGo, onClose }) {
                       {/* only what needs attention; the rest is in the popup of the work */}
                       <DueTag left={r.daysLeft} />
                       <IrTag missing={['Submit', 'Approve'].filter((what) => r.steps.some((s) => irMissing(s, r.name).includes(what)))} />
-                      {r.postponed >= PROBLEM && <PostponedTag times={r.postponed} />}
+                      {r.problem > 0 && <PostponedTag times={r.problem} />}
                       {on(r.tradeId).length > 0 && <span className="tag nt">{on(r.tradeId).length} comment{on(r.tradeId).length > 1 && 's'}</span>}
                     </span>
                   </button>

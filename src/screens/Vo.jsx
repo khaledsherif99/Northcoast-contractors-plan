@@ -1,6 +1,6 @@
 import { Fragment, useState } from 'react'
 import { useData, useRun } from '../data/contexts.js'
-import { checksOf, partsOf, VO_CHECKS } from '../logic/vo.js'
+import { checksOf, nextNumber, numbered, partsOf, VO_CHECKS } from '../logic/vo.js'
 import AddBox from '../ui/AddBox.jsx'
 import { AddedOn, Check, CheckGroup, TableBox } from '../ui/CheckTable.jsx'
 import ConfirmButton from '../ui/ConfirmButton.jsx'
@@ -16,15 +16,15 @@ function VoText({ vo, onSave }) {
   return <textarea className="q" dir="auto" rows={3} maxLength={1000} aria-label={'Text of ' + short(vo.text)} value={shown} onChange={(e) => setDraft(e.target.value)} onBlur={commit} />
 }
 
-function Row({ projectId, vo, number, mayEdit, editing, onEdit }) {
+function Row({ projectId, vo, mayEdit, editing, onEdit }) {
   const { actions } = useData()
   const run = useRun()
   const done = checksOf(vo)
-  const name = `VO ${number}`
+  const name = `VO ${vo.no}`
   return (
     <Fragment>
       <tr aria-label={name}>
-        <th scope="row" className="vot"><span className="von">{number}</span><span dir="auto">{vo.text}</span></th>
+        <th scope="row" className="vot"><span className="von">{vo.no}</span><span dir="auto">{vo.text}</span></th>
         {VO_CHECKS.map((check) => {
           const [id, text, parts] = check
           const shared = { text, label: `${text} for ${name}`, may: mayEdit }
@@ -50,13 +50,13 @@ function Row({ projectId, vo, number, mayEdit, editing, onEdit }) {
   )
 }
 
-function NewVo({ projectId }) {
+function NewVo({ projectId, no }) {
   const { actions } = useData()
   const run = useRun()
   const submit = (e) => {
     e.preventDefault()
     const form = e.target
-    if (!run(() => actions.addVo(projectId, form.elements.text.value))) return
+    if (!run(() => actions.addVo(projectId, form.elements.text.value, no))) return
     form.reset()
     form.elements.text.focus()
   }
@@ -70,7 +70,8 @@ function NewVo({ projectId }) {
 
 export default function Vo({ projectId }) {
   const { projects, can, useVo } = useData()
-  const list = useVo(projectId)
+  const stored = useVo(projectId)
+  const list = stored && numbered(stored)
   const mayEdit = can.may('vo', projectId)
   const [editing, setEditing] = useState(null)
   return (
@@ -83,7 +84,7 @@ export default function Vo({ projectId }) {
       <div className="sld">
       {!list ? <p className="empty">Loading VO…</p> : (
         <>
-          {mayEdit && <AddBox label="+ New VO"><NewVo projectId={projectId} /></AddBox>}
+          {mayEdit && <AddBox label="+ New VO"><NewVo projectId={projectId} no={nextNumber(list)} /></AddBox>}
           {!list.length ? <p className="empty">No VO yet.</p> : (
             <TableBox label="VO list">
               <thead>
@@ -95,8 +96,8 @@ export default function Vo({ projectId }) {
                 </tr>
               </thead>
               <tbody>
-                {list.map((v, i) => (
-                  <Row key={v.id} projectId={projectId} vo={v} number={i + 1} mayEdit={mayEdit}
+                {list.map((v) => (
+                  <Row key={v.id} projectId={projectId} vo={v} mayEdit={mayEdit}
                     editing={editing === v.id} onEdit={() => setEditing(editing === v.id ? null : v.id)} />
                 ))}
               </tbody>

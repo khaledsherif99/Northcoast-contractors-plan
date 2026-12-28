@@ -133,6 +133,15 @@ test('a calm work shows only its name and contractor; its note and postponed cou
   expect(popup.getByText('postponed 1×')).toBeVisible()
 })
 
+test('a finished work is no problem any more, and still tells how often it was postponed', async () => {
+  const data = makeData()
+  data.works.p = data.works.p.map((w) => (w.unitId === '1A' ? { ...w, done: true, postponed: 3 } : w))
+  const { user } = show(<Unit projectId="p" unitId="1A" onClose={() => {}} />, data)
+  expect(screen.queryByText(/Problem/)).toBeNull()
+  await user.click(screen.getByRole('button', { name: /^Plastering/ }))
+  expect(screen.getByRole('group', { name: 'Final walls' })).toHaveTextContent('postponed 3×')
+  expect(screen.queryByText(/Problem/)).toBeNull()
+})
 test('a work postponed three times is shown as a problem', async () => {
   const data = makeData()
   data.works.p[3].postponed = 2

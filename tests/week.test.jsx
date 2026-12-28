@@ -26,6 +26,12 @@ test('lists problems, overdue and due soon, most urgent first', async () => {
   await user.click(screen.getByRole('button', { name: /^Painting/ }))
   expect(onUnit).toHaveBeenCalledWith('2A')
 })
+test('a finished work is not listed as a problem', () => {
+  const data = busy()
+  data.works.p[3].done = true
+  show(<WeekView projectId="p" onUnit={() => {}} />, data)
+  expect(screen.queryByRole('region', { name: 'Problems' })).toBeNull()
+})
 test('says when nothing is urgent', () => {
   show(<WeekView projectId="p" onUnit={() => {}} />)
   expect(screen.getByText(/Nothing urgent/)).toBeVisible()

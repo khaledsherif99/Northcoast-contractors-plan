@@ -108,11 +108,24 @@ service cloud.firestore {
     }
     // an approved step has no open sub-step
     function irKeepsSubs() { return request.resource.data.get('irApproved', false) == false || allSubsTicked(); }
+    // one sub-step at a time; those of the IR have their own rules and leave the step as it is. src/logic/progress.js does the same
+    function mayTick(project) {
+      let now = request.resource.data.get('subDone', []);
+      let was = resource.data.get('subDone', []);
+      let moved = now.removeAll(was).concat(was.removeAll(now));
+      let name = moved.size() == 1 ? resource.data.get('subs', {}).get(moved[0], {}).get('name', '').lower() : '';
+      let submit = name.matches('\\s*ir\\s+(submit|submitted|submission)\\s*');
+      let approve = name.matches('\\s*ir\\s+(approve|approved|approval)\\s*');
+      return moved.size() <= 1
+        && (submit ? hasOn('irSubmit', project) : approve ? bothOn('irApprove', 'irSubmit', project) : hasOn('tick', project))
+        && (!(submit || approve) || !changed().hasAny(['done']) || hasOn('tick', project));
+    }
     // changing the list of sub-steps ticks none; the step is done only when all that are left were ticked
     function goodSubs() {
       let w = request.resource.data;
       return onlyChanges(['subs', 'subDone', 'done']) && w.done is bool && keepsApproval() && subsAreMap() && irKeepsSubs()
         && resource.data.get('subDone', []).hasAll(w.get('subDone', []))
+        && (!changed().hasAny(['subDone']) || changed().hasAny(['subs'])) // a tick only goes together with its sub-step
         && (w.done == false || !changed().hasAny(['done']) || (w.subs.size() > 0 && allSubsTicked()));
     }
     // a work without steps gets its first step together with sub-steps
@@ -170,16 +183,21 @@ service cloud.firestore {
         && dayOrMissing(i, 'prepOn') && dayOrMissing(i, 'subOn') && dayOrMissing(i, 'apprOn')
         && goodAddedOn() && i.updatedBy == email() && i.updatedAt == request.time;
     }
+    // its number stays; those from before the numbers have none
+    function goodNumber() {
+      let no = request.resource.data.get('no', 0);
+      return no is int && no >= 0 && (resource == null || no == resource.data.get('no', 0));
+    }
     function goodVo() {
       let v = request.resource.data;
-      return v.keys().hasOnly(['text', 'site', 'sd', 'qs', 'approved', 'siteOn', 'sdOn', 'qsOn', 'approvedOn', 'addedOn', 'updatedBy', 'updatedAt',
+      return v.keys().hasOnly(['text', 'no', 'site', 'sd', 'qs', 'approved', 'siteOn', 'sdOn', 'qsOn', 'approvedOn', 'addedOn', 'updatedBy', 'updatedAt',
           'sdSub', 'sdAppr', 'qsSub', 'qsAppr', 'sub', 'sdSubOn', 'sdApprOn', 'qsSubOn', 'qsApprOn', 'subOn'])
         && v.text is string && v.text.size() > 0 && v.text.size() <= 1000
         && v.site is bool && v.sd is bool && v.qs is bool && v.approved is bool
         && dayOrMissing(v, 'siteOn') && dayOrMissing(v, 'sdOn') && dayOrMissing(v, 'qsOn') && dayOrMissing(v, 'approvedOn')
         && flagOrMissing(v, 'sdSub') && flagOrMissing(v, 'sdAppr') && flagOrMissing(v, 'qsSub') && flagOrMissing(v, 'qsAppr') && flagOrMissing(v, 'sub')
         && dayOrMissing(v, 'sdSubOn') && dayOrMissing(v, 'sdApprOn') && dayOrMissing(v, 'qsSubOn') && dayOrMissing(v, 'qsApprOn') && dayOrMissing(v, 'subOn')
-        && goodAddedOn() && v.updatedBy == email() && v.updatedAt == request.time;
+        && goodNumber() && goodAddedOn() && v.updatedBy == email() && v.updatedAt == request.time;
     }
     // words are written as yourself, now, and never edited afterwards; more: what this place keeps beside them
     function asMyself(more) {
@@ -261,7 +279,7 @@ service cloud.firestore {
         allow create: if blankWork() && subsAreMap() && stepsOn(projectOf(p)) && subStepsOn(projectOf(p));
         allow create: if blankWork() && noSubs() && creating(p);
         allow update: if admin()
-          || (onlyChanges(['done', 'subDone']) && request.resource.data.done is bool && keepsApproval() && request.resource.data.get('subDone', []) is list && irKeepsSubs() && hasOn('tick', projectOf(p)))
+          || (onlyChanges(['done', 'subDone']) && request.resource.data.done is bool && keepsApproval() && request.resource.data.get('subDone', []) is list && irKeepsSubs() && mayTick(projectOf(p)))
           || (onlyChanges(['irSubmitted']) && goodIr() && hasOn('irSubmit', projectOf(p)))
           || (onlyChanges(['irSubmitted', 'irApproved', 'done']) && goodIr() && irKeepsSubs() && tickFollowsIr() && bothOn('irApprove', 'irSubmit', projectOf(p)))
           || (onlyChanges(['contractorIds']) && goodContractors() && bothOn('assign', 'seeContractors', projectOf(p)))

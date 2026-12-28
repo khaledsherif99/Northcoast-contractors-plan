@@ -26,6 +26,19 @@ test('a step with sub-steps opens instead of being ticked, and its sub-steps are
   await user.type(screen.getByLabelText('Add sub-step to Final walls'), 'Sand{Enter}')
   expect(data.actions.addSubs).toHaveBeenCalledWith('p', data.works.p[3], ['Sand'])
 })
+test.each([
+  [{ tick: true }, ['Skim']],
+  [{ irSubmit: true }, ['IR Submit']],
+  [{ tick: true, irSubmit: true }, ['Skim', 'IR Submit']],
+  [{ irSubmit: true, irApprove: true }, ['IR Submit', 'IR Approve']],
+])('the sub-steps of the IR follow the rules of the IR: %o', async (rules, open) => {
+  const data = makeData({ role: 'manager', rules: { tick: false, irSubmit: false, irApprove: false, ...rules } })
+  Object.assign(data.works.p[3], { subs: Object.fromEntries(['Skim', 'IR Submit', 'IR Approve'].map((name, order) => ['x' + order, { name, order }])), subDone: [] })
+  const { user } = await openPlastering(data)
+  await user.click(screen.getByRole('button', { name: /^Final walls/ }))
+  const subs = within(screen.getByRole('group', { name: 'Sub-steps of Final walls' }))
+  expect(subs.queryAllByRole('button', { name: /^Mark done/ }).map((b) => b.getAttribute('aria-label'))).toEqual(open.map((n) => 'Mark done: ' + n))
+})
 test('a step with only the IR under it is ticked by itself, and what is missing of the IR shows in the list and on the step', async () => {
   const data = makeData()
   const steps = data.works.p.filter((x) => x.unitId === '1A' && x.tradeId === data.works.p[3].tradeId)

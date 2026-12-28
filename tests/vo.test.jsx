@@ -3,6 +3,7 @@ import { beforeEach, expect, test } from 'vitest'
 import { Main } from '../src/App.jsx'
 import Home from '../src/screens/Home.jsx'
 import Vo from '../src/screens/Vo.jsx'
+import { nextNumber, numbered } from '../src/logic/vo.js'
 import { navigate } from '../src/ui/history.js'
 import { makeData, show } from './helpers.jsx'
 
@@ -56,7 +57,7 @@ test('S.D and Q.S are done when the two boxes under them are ticked', async () =
   expect(boxes(group('S.D', 'VO 2'))).toEqual(['1 of 2', true, false])
   expect(group('S.D', 'VO 2').getByText('2026-12-21')).toBeVisible()
   await user.click(group('S.D', 'VO 2').getByLabelText('Approve'))
-  expect(d.actions.setVoCheck).toHaveBeenCalledWith('p', list[1], 'sdAppr', true)
+  expect(d.actions.setVoCheck).toHaveBeenCalledWith('p', expect.objectContaining(list[1]), 'sdAppr', true)
 })
 test('the day a box was ticked is under it, only while it is ticked', () => {
   show(<Vo projectId="p" />, data())
@@ -71,31 +72,40 @@ test('adds a text with no date to fill in, ticks, edits and removes', async () =
   expect(screen.queryByLabelText(/date/i)).toBeNull()
   await user.type(screen.getByLabelText('Text'), 'Move the door')
   await user.click(screen.getByRole('button', { name: '+ Add VO' }))
-  expect(d.actions.addVo).toHaveBeenCalledWith('p', 'Move the door')
+  expect(d.actions.addVo).toHaveBeenCalledWith('p', 'Move the door', 3)
   expect(screen.getByLabelText('Text')).toHaveValue('')
   d.actions.addVo.mockImplementation(() => { throw new Error('Type the VO text first') })
   await user.click(screen.getByRole('button', { name: '+ Add VO' }))
   expect(toast).toHaveBeenCalledWith('Type the VO text first')
 
   await user.click(row('VO 1').getByLabelText('Submission for VO 1'))
-  expect(d.actions.setVoCheck).toHaveBeenCalledWith('p', list[0], 'sub', true)
+  expect(d.actions.setVoCheck).toHaveBeenCalledWith('p', expect.objectContaining(list[0]), 'sub', true)
   await user.click(row('VO 1').getByLabelText('Site Working Instruction for VO 1'))
-  expect(d.actions.setVoCheck).toHaveBeenCalledWith('p', list[0], 'site', false)
+  expect(d.actions.setVoCheck).toHaveBeenCalledWith('p', expect.objectContaining(list[0]), 'site', false)
 
   await user.click(row('VO 1').getByRole('button', { name: 'Edit VO 1' }))
   await user.type(screen.getByLabelText('Text of Extra wall in 1A'), ' and 2A')
   await user.click(row('VO 1').getByRole('button', { name: 'Close VO 1' }))
-  expect(d.actions.saveVoText).toHaveBeenCalledWith('p', list[0], 'Extra wall in 1A and 2A')
+  expect(d.actions.saveVoText).toHaveBeenCalledWith('p', expect.objectContaining(list[0]), 'Extra wall in 1A and 2A')
   await user.click(row('VO 1').getByRole('button', { name: 'Edit VO 1' }))
   await user.click(screen.getByRole('button', { name: 'Remove' }))
   await user.click(screen.getByRole('button', { name: 'Tap again to remove VO 1' }))
-  expect(d.actions.removeVo).toHaveBeenCalledWith('p', list[0])
+  expect(d.actions.removeVo).toHaveBeenCalledWith('p', expect.objectContaining(list[0]))
 })
 test('who may only see the VO list cannot change it', () => {
   show(<Vo projectId="p" />, data({ role: 'manager', rules: { seeVo: true } }))
   expect(screen.queryByRole('button', { name: /Edit|Add/ })).toBeNull()
   expect(row('VO 2').getByLabelText('Approved for VO 2')).toBeDisabled()
   for (const box of row('VO 2').getAllByLabelText(/^(Submit|Approve)/)) expect(box).toBeDisabled()
+})
+test('a VO keeps its number, whatever comes before it in the list or is removed', () => {
+  const of = (...all) => numbered(all).map((v) => [v.text, v.no])
+  const old = { text: 'Old' }, a = { text: 'Move the door', no: 2 }, b = { text: 'Extra wall', no: 3 }
+  expect(of(old, b, a)).toEqual([['Old', 1], ['Move the door', 2], ['Extra wall', 3]])
+  expect(of(old, b)).toEqual([['Old', 1], ['Extra wall', 3]])
+  expect(of(b, a)).toEqual([['Move the door', 2], ['Extra wall', 3]])
+  expect(of({ text: 'Added by the version before' }, old, a)).toEqual([['Added by the version before', 1], ['Move the door', 2], ['Old', 3]])
+  expect([[], numbered([old]), numbered([old, b])].map(nextNumber)).toEqual([1, 2, 4])
 })
 test('no VO yet', () => {
   show(<Vo projectId="p" />, makeData())
@@ -107,5 +117,5 @@ test('leaving the screen while the text is still being typed saves it', async ()
   await user.type(screen.getByLabelText('Text of Extra wall in 1A'), ' MORE')
   expect(d.actions.saveVoText).not.toHaveBeenCalled()
   rerender(<p>Home</p>)
-  expect(d.actions.saveVoText.mock.calls).toEqual([['p', list[0], 'Extra wall in 1A MORE']])
+  expect(d.actions.saveVoText.mock.calls).toEqual([['p', expect.objectContaining(list[0]), 'Extra wall in 1A MORE']])
 })

@@ -17,8 +17,9 @@ export function IrTag({ missing }) {
   if (!missing.length) return null
   return <span className="tag amb">IR {missing.join(' and ')} required</span>
 }
-export function PostponedTag({ times }) {
+/** On finished work it only tells what happened. */
+export function PostponedTag({ times, done }) {
   if (!times) return null
-  const problem = times >= PROBLEM
+  const problem = !done && times >= PROBLEM
   return <span className={'tag ' + (problem ? 'bad' : 'amb')}>{problem && 'Problem · '}postponed {times}×</span>
 }
