@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useData, useToast } from '../data/contexts.js'
 import { todayIso } from '../logic/dates.js'
 import { shrinkImage } from '../logic/image.js'
-import { buildRows, percentOf, projectProgress, unitFlags } from '../logic/progress.js'
+import { buildRows, irMissing, percentOf, projectProgress, unitFlags } from '../logic/progress.js'
 import Unit from '../popups/Unit.jsx'
 import { navigate } from '../ui/history.js'
 import { Camera } from '../ui/icons.jsx'
@@ -10,6 +10,7 @@ import NewCount from '../ui/NewCount.jsx'
 import { askUnit, wantedUnit } from '../ui/openUnit.js'
 import { useSlide } from '../ui/useSlide.js'
 import ContractorView from './ContractorView.jsx'
+import IrView from './IrView.jsx'
 import PlanView from './PlanView.jsx'
 import WeekView from './WeekView.jsx'
 
@@ -43,7 +44,7 @@ function Photo({ project, slot, index, plan }) {
   )
 }
 
-const TABS = [['plan', 'Plan'], ['contractors', 'By contractor'], ['week', 'This week']]
+const TABS = [['plan', 'Plan'], ['contractors', 'By contractor'], ['week', 'This week'], ['ir', 'IR']]
 
 export default function Project({ projectId, tab: asked }) {
   const { projects, units, works, trades, can, newComments, useImage } = useData()
@@ -59,6 +60,8 @@ export default function Project({ projectId, tab: asked }) {
   const late = flags.reduce((n, f) => n + f.late, 0)
   const soon = flags.reduce((n, f) => n + f.soon, 0)
   const urgent = late + soon
+  const tradeName = Object.fromEntries(trades[projectId].map((t) => [t.id, t.name]))
+  const badge = { week: urgent, ir: works[projectId].filter((w) => irMissing(w, tradeName[w.tradeId]).length).length }
   const done = percentOf(projectProgress(units[projectId], works[projectId], trades[projectId], today)) + '%'
   const count = units[projectId].length
   const news = units[projectId].map((u) => ({ unit: u, n: (newComments[projectId] ?? []).filter((c) => c.unitId === u.id).length })).filter((x) => x.n)
@@ -108,7 +111,7 @@ export default function Project({ projectId, tab: asked }) {
         <div className="seg" id="tabs" role="group" aria-label="View" style={{ '--n': tabs.length, '--at': tabs.findIndex(([name]) => name === tab) }}>
           {tabs.map(([name, text]) => (
             <button type="button" key={name} aria-pressed={tab === name} onClick={() => navigate(projectId, name)}>
-              {text}{name === 'week' && urgent > 0 && <span className="bdg">{urgent}</span>}
+              {text}{badge[name] > 0 && <span className="bdg">{badge[name]}</span>}
             </button>
           ))}
         </div>
@@ -116,6 +119,7 @@ export default function Project({ projectId, tab: asked }) {
       {tab === 'plan' && <PlanView project={project} onUnit={setUnitId} selected={unitId} />}
       {tab === 'contractors' && <ContractorView projectId={projectId} onUnit={setUnitId} />}
       {tab === 'week' && <WeekView projectId={projectId} onUnit={setUnitId} />}
+      {tab === 'ir' && <IrView projectId={projectId} onUnit={setUnitId} />}
       {unitId && units[projectId].some((u) => u.id === unitId) && <Unit projectId={projectId} unitId={unitId} onGo={setUnitId} onClose={() => setUnitId(null)} />}
     </main>
   )

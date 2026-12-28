@@ -1,9 +1,7 @@
 import { cleanup, screen, within } from '@testing-library/react'
 import { afterEach, expect, test } from 'vitest'
-import { todayIso } from '../src/logic/dates.js'
 import Unit from '../src/popups/Unit.jsx'
 import Project from '../src/screens/Project.jsx'
-import WeekView from '../src/screens/WeekView.jsx'
 import { makeData, show } from './helpers.jsx'
 
 const IR = { s: { name: 'IR Submit', order: 0 }, a: { name: 'IR Approve', order: 1 } }
@@ -17,28 +15,26 @@ const waiting = (more) => {
 }
 afterEach(() => delete globalThis.matchMedia)
 
-test('This week lists the missing IR of finished works, also when nothing is urgent, and it is not in the badge', async () => {
+test('the IR tab lists the missing IR of finished works, and This week does not', async () => {
   const { data, steps } = waiting()
-  const { user } = show(<Project projectId="p" tab="week" />, data)
+  const { user } = show(<Project projectId="p" tab="ir" />, data)
+  const tabs = within(screen.getByRole('group', { name: 'View' }))
+  expect(tabs.getByRole('button', { name: 'IR1' })).toHaveAttribute('aria-pressed', 'true')
+  expect(tabs.getByRole('button', { name: 'This week' })).toBeVisible()
   const rows = within(screen.getByRole('region', { name: 'IR required' })).getAllByRole('button')
   expect(rows).toHaveLength(1)
   expect(rows[0]).toHaveTextContent(new RegExp('^Plastering – ' + steps[0].step + '.*Approve$'))
-  expect(screen.queryByText(/Nothing urgent/)).toBeNull()
-  expect(screen.queryByRole('button', { name: /Reset all dates/ })).toBeNull()
-  expect(screen.getByRole('button', { name: 'This week' })).toBeVisible()
   await user.click(rows[0])
   expect(screen.getByRole('dialog', { name: 'Unit 1A' })).toBeVisible()
-})
-test('it comes right after what is late', () => {
-  const { data } = waiting()
-  Object.assign(data.works.p[4], { start: '2020-01-01', deadline: '2020-01-02' })
-  data.works.p.push({ ...data.works.p[4], id: 'soon', deadline: todayIso() })
-  show(<WeekView projectId="p" onUnit={() => {}} />, data)
-  expect([...document.querySelectorAll('.wk')].map((x) => x.getAttribute('aria-label'))).toEqual(['Overdue', 'IR required', 'Due within 3 days'])
-})
-test('without a missing IR there is no such list', () => {
-  show(<WeekView projectId="p" onUnit={() => {}} />)
+  cleanup()
+  show(<Project projectId="p" tab="week" />, waiting().data)
   expect(screen.queryByRole('region', { name: 'IR required' })).toBeNull()
+  expect(screen.getByText(/Nothing urgent/)).toBeVisible()
+})
+test('without a missing IR the tab says so and has no number', () => {
+  show(<Project projectId="p" tab="ir" />)
+  expect(screen.getByRole('button', { name: 'IR' })).toBeVisible()
+  expect(screen.getByText('No finished work is waiting for its IR.')).toBeVisible()
 })
 test('in a unit a filter shows only the works with a missing IR', async () => {
   const { user } = show(<Unit projectId="p" unitId="1A" onClose={() => {}} />, waiting().data)

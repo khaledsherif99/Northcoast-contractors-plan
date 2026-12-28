@@ -69,8 +69,11 @@ test('a swipe on the page moves between the tabs, and not while a popup is open'
   swipe(page, -200)
   expect(location.hash).toBe('#/p/contractors')
   swipe(page, -200)
-  swipe(page, -200) // the last one stays
   expect(location.hash).toBe('#/p/week')
+  swipe(page, -200)
+  swipe(page, -200) // the last one stays
+  expect(location.hash).toBe('#/p/ir')
+  swipe(page, 200)
   swipe(page, 200)
   expect(location.hash).toBe('#/p/contractors')
   await user.click(screen.getAllByRole('button', { name: /^1A, / })[0])

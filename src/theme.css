@@ -429,3 +429,5 @@ main{touch-action:pan-y pinch-zoom}main .pb,main .chips,main .tblw{touch-action:
 .nb nav .chip:not(.wide){display:inline-flex;align-items:center;gap:6px}.nb nav .chip svg{flex:none}@media(max-width:699.98px){.nb nav .chip{gap:4px}.nb nav .chip svg{width:16px;height:16px}}
 .fitr{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px}
 @media(min-width:1080px){.app:has(>.view.fit)>.lside,.app>.view.fit{grid-column:1/-1}.app:has(>.view.fit)>.lside{position:static}.app:has(>.view.fit) .hero{display:none}.app:has(>.view.fit){row-gap:14px}.fit .lot text{stroke-width:5px}}
+/* four tabs of a project: a long name takes two lines where there is no room */
+#tabs{height:auto;min-height:44px}#tabs button{font-size:13px;line-height:1.2;white-space:normal;padding:4px 2px}
