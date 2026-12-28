@@ -101,7 +101,7 @@ test('accepts a VO with or without the day it was added, in any language', () =>
 test('the VO list and the checklist come back from a backup unchanged', () => {
   const docs = [
     { path: 'projects/p', data: project },
-    { path: 'projects/p/vo/v', data: { text: 'T', site: true, sd: false, qs: true, approved: false, siteOn: '2026-12-20', qsOn: '2026-12-21', sdSub: true, sdSubOn: '2026-12-21', sdAppr: false, sub: true, subOn: '2026-12-22', addedOn: '2026-12-20' } },
+    { path: 'projects/p/vo/v', data: { text: 'T', site: true, sd: false, qs: true, approved: false, siteOn: '2026-12-20', qsOn: '2026-12-21', sdSite: true, sdSiteOn: '2026-12-21', qsSite: false, sdSub: true, sdSubOn: '2026-12-21', sdAppr: false, sub: true, subOn: '2026-12-22', addedOn: '2026-12-20' } },
     { path: 'projects/p/invoices/i', data: { code: 'A', name: 'B', head: true, prep: true, sub: false, appr: false, prepOn: '2026-12-20', addedOn: '2026-12-19' } },
     { path: 'projects/p/invoices/old', data: { code: 'C', name: 'D', status: 'approved' } },
   ]

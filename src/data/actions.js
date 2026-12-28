@@ -408,7 +408,7 @@ export function makeActions({ db, member, data, onCommit }) {
       const [id, name, parts] = over
       const change = { [check]: done, [check + 'On']: done ? todayIso() : deleteField() }
       if (id !== check) {
-        // one that was ticked before it had these boxes gets both; otherwise only this one, as someone else may tick the other
+        // one that was ticked before it had these boxes gets them all; otherwise only this one, as someone else may tick another
         if (vo[id] && !parts.some(([part]) => typeof vo[part] === 'boolean')) Object.assign(change, partsOf(vo, over), { [check]: done })
         change[id] = checksOf({ ...vo, ...change })[id]
       }

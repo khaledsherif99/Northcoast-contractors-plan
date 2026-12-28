@@ -1,12 +1,12 @@
-const PARTS = (id) => [[id + 'Sub', 'Submit'], [id + 'Appr', 'Approve']]
+const PARTS = (id) => [[id + 'Site', 'Sent to site'], [id + 'Sub', 'Submit'], [id + 'Appr', 'Approve']]
 
 /** The checklist of a VO in its order, one column each: [id, column, the boxes under it]. The day a box was ticked is in id + 'On'. */
 export const VO_CHECKS = [['site', 'Site Working Instruction'], ['sd', 'S.D', PARTS('sd')], ['qs', 'Q.S', PARTS('qs')], ['sub', 'Submission'], ['approved', 'Approved']]
 
-/** The boxes under one check: {sdSub, sdAppr}. A VO from before them has only the check itself: both are as it is. */
+/** The boxes under one check: {sdSite, sdSub, sdAppr}. A VO from before them has only the check itself: Submit and Approve are as it is, and nobody said it was sent to site. */
 export const partsOf = (vo, [id, , parts]) => {
   const own = parts.some(([part]) => typeof vo[part] === 'boolean')
-  return Object.fromEntries(parts.map(([part]) => [part, own ? vo[part] === true : vo[id] === true]))
+  return Object.fromEntries(parts.map(([part]) => [part, own ? vo[part] === true : vo[id] === true && part !== id + 'Site']))
 }
 
 /** {site, sd, qs, sub, approved}: true for each one done. One with boxes under it is done when they all are ticked. */

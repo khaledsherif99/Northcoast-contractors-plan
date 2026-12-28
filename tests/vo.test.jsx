@@ -21,7 +21,7 @@ test('Home has a VO card for each project, next to Invoices, with the count of e
   const card = section.getByRole('button', { name: /Alpha/ })
   expect(card).toHaveTextContent('2 in all')
   expect(card).toHaveTextContent('2 Site Working Instruction')
-  expect(card).toHaveTextContent('1 S.D')
+  expect(card).toHaveTextContent('0 S.D') // v1 was ticked before, and never sent to site
   expect(card).toHaveTextContent('0 Q.S')
   expect(card).toHaveTextContent('0 Submission')
   expect(card).toHaveTextContent('0 Approved')
@@ -48,16 +48,21 @@ test('a table with the text, a box for each check and the day it was added', () 
   expect(row('VO 2').getByText('19/12/2026')).toBeVisible()
   expect(['Site Working Instruction', 'Submission', 'Approved'].map((c) => row('VO 1').getByLabelText(`${c} for VO 1`).checked)).toEqual([true, false, false])
 })
-test('S.D and Q.S are done when the two boxes under them are ticked', async () => {
-  const { user, data: d } = show(<Vo projectId="p" />, data())
+test('S.D and Q.S are done when the three boxes under them are ticked', async () => {
+  const full = { id: 'v3', text: 'All', no: 3, site: false, sd: true, qs: false, approved: false, sdSite: true, sdSub: true, sdAppr: true }
+  const { user, data: d } = show(<Vo projectId="p" />, data({ useVo: () => [...list, full] }))
   const group = (check, name) => within(row(name).getByRole('group', { name: `${check} for ${name}` }))
-  const boxes = (g) => [g.getByText(/Done|of 2/).textContent, ...['Submit', 'Approve'].map((x) => g.getByLabelText(new RegExp('^' + x)).checked)]
-  expect(boxes(group('S.D', 'VO 1'))).toEqual(['Done', true, true]) // ticked before it had boxes
-  expect(boxes(group('Q.S', 'VO 1'))).toEqual(['0 of 2', false, false])
-  expect(boxes(group('S.D', 'VO 2'))).toEqual(['1 of 2', true, false])
+  const boxes = (g) => [g.getByText(/Done|of 3/).textContent, ...['Sent to site', 'Submit', 'Approve'].map((x) => g.getByLabelText(new RegExp('^' + x)).checked)]
+  expect(boxes(group('S.D', 'VO 1'))).toEqual(['2 of 3', false, true, true]) // ticked before it had boxes: nobody said it was sent to site
+  expect(boxes(group('Q.S', 'VO 1'))).toEqual(['0 of 3', false, false, false])
+  expect(boxes(group('S.D', 'VO 2'))).toEqual(['1 of 3', false, true, false])
+  expect(group('S.D', 'VO 2').getAllByRole('checkbox').map((x) => x.closest('label').textContent)).toEqual(['Sent to site', 'Submit21/12/2026', 'Approve'])
+  expect(boxes(group('S.D', 'VO 3'))).toEqual(['Done', true, true, true])
   expect(group('S.D', 'VO 2').getByText('21/12/2026')).toBeVisible()
   await user.click(group('S.D', 'VO 2').getByLabelText('Approve'))
   expect(d.actions.setVoCheck).toHaveBeenCalledWith('p', expect.objectContaining(list[1]), 'sdAppr', true)
+  await user.click(group('Q.S', 'VO 2').getByLabelText('Sent to site'))
+  expect(d.actions.setVoCheck).toHaveBeenCalledWith('p', expect.objectContaining(list[1]), 'qsSite', true)
 })
 test('the day a box was ticked is under it, only while it is ticked', () => {
   show(<Vo projectId="p" />, data())

@@ -289,13 +289,13 @@ test('a VO is added with today’s date, ticked, corrected and removed', async (
   await s.settle()
   expect((await mine())[0]).toMatchObject({ sub: false })
   expect((await mine())[0]).not.toHaveProperty('subOn')
-  for (const [box, value, sd] of [['sdSub', true, false], ['sdAppr', true, true], ['sdSub', false, false]]) {
+  for (const [box, value, sd] of [['sdSub', true, false], ['sdAppr', true, false], ['sdSite', true, true], ['sdSub', false, false]]) {
     s.actions.setVoCheck('p1', (await mine())[0], box, value)
     await s.settle()
     expect((await mine())[0]).toMatchObject({ [box]: value, sd, qs: false })
-    expect('sdSubOn' in (await mine())[0]).toBe(box === 'sdAppr' || value)
+    expect('sdSubOn' in (await mine())[0]).toBe(value)
   }
-  expect((await list(dbFor(env, people.admin), 'log')).map((x) => x.text)).toContain('VO Kitchen change: S.D Approve done')
+  expect((await list(dbFor(env, people.admin), 'log')).map((x) => x.text)).toEqual(expect.arrayContaining(['VO Kitchen change: S.D Approve done', 'VO Kitchen change: S.D Sent to site done']))
   const [old] = await list(db, 'projects/p1/vo').then((l) => l.filter((x) => x.id === 'v1'))
   s.actions.setVoCheck('p1', old, 'approved', true) // ticked before the dates: the others stay without a day
   await s.settle()
@@ -306,7 +306,7 @@ test('a VO is added with today’s date, ticked, corrected and removed', async (
   await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), 'projects/p1/vo/v1'), { sd: true }))
   s.actions.setVoCheck('p1', { ...after, sd: true }, 'sdAppr', false)
   await s.settle()
-  expect((await list(db, 'projects/p1/vo')).find((x) => x.id === 'v1')).toMatchObject({ sd: false, sdSub: true, sdAppr: false })
+  expect((await list(db, 'projects/p1/vo')).find((x) => x.id === 'v1')).toMatchObject({ sd: false, sdSite: false, sdSub: true, sdAppr: false })
   s.actions.removeVo('p1', v)
   await s.settle()
   expect(await mine()).toEqual([])
