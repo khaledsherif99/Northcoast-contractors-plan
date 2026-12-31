@@ -475,6 +475,17 @@ export function makeActions({ db, member, data, onCommit }) {
     updateMember: (m, fields) =>
       save(null, fields.uid ? `gave ${m.name} a new password` : fields.role ? `made ${m.name} ${roleName(fields.role)}` : `switched ${fields.active ? 'on' : 'off'} ${m.name}`, (b) => b.update(at('members', m.id), fields)),
 
+    /** Their comments and history stay, with their name. withRole: their role goes too, unless someone else has it. */
+    async removePerson(person, withRole) {
+      const [members, projects] = [await fromServer('members'), await fromServer('projects')]
+      const role = withRole && person.role !== 'admin' && !members.some((m) => m.role === person.role && m.id !== person.id) && data().roles.find((r) => r.id === person.role)
+      await saveNow(`removed ${person.name}${role ? ` and the role ${role.name}` : ''}`, (tx) => {
+        for (const p of projects) if (p.people?.includes(person.id)) tx.update(at('projects', p.id), { people: arrayRemove(person.id) })
+        tx.delete(at('gmails', person.id)).delete(at('members', person.id))
+        if (role) tx.delete(at('roles', role.id))
+      })
+    },
+
     async addRole(text) {
       const name = named(text)
       const roles = await fromServer('roles')

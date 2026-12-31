@@ -78,6 +78,8 @@ Open **App → Roles and access**. Choose a role, switch rules on or off, then *
 
 Someone forgot their password? Delete their account in **Authentication → Users**, then choose **New password** next to their name in **App → People** (or **People** in the top bar on a computer).
 
+Someone left for good? Choose **Remove person** next to their name in **App → People**. It takes them off every project, and their comments and history stay. Their account stays in **Authentication → Users**; it opens nothing, but delete it there too before you add the same email again.
+
 Leave sign-up turned on in Firebase. The People screen needs it, and an account alone gives no access.
 
 ## 10. Send the permission rules by themselves

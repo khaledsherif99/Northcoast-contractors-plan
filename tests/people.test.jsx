@@ -78,6 +78,45 @@ test('changes a role and switches a person off, but never yourself', async () =>
   expect(row('Me').queryByRole('button')).toBeNull()
 })
 
+const removal = async (user, name) => {
+  await user.click(within(screen.getByRole('group', { name })).getByRole('button', { name: 'Remove person' }))
+  return within(screen.getByRole('dialog', { name: 'Remove person' }))
+}
+test('removes a person after two taps, with a role nobody else has', async () => {
+  const { user, data: d, toast } = show(<People onClose={() => {}} />, data())
+  const popup = await removal(user, 'Sam')
+  expect(popup.getByRole('checkbox', { name: /Also remove the role Supervisor/ })).toBeChecked()
+  await user.click(popup.getByRole('button', { name: 'Remove Sam' }))
+  expect(d.actions.removePerson).not.toHaveBeenCalled()
+  await user.click(popup.getByRole('button', { name: 'Tap again to remove Sam' }))
+  expect(d.actions.removePerson).toHaveBeenCalledWith(members[3], true)
+  expect(toast).toHaveBeenCalledWith('Removed Sam')
+  expect(screen.queryByRole('dialog', { name: 'Remove person' })).toBeNull()
+})
+test('the role stays when unticked, and is not offered when someone else has it', async () => {
+  const { user, data: d } = show(<People onClose={() => {}} />, data())
+  let popup = await removal(user, 'Sam')
+  await user.click(popup.getByRole('checkbox'))
+  await user.click(popup.getByRole('button', { name: 'Remove Sam' }))
+  await user.click(popup.getByRole('button', { name: /Tap again/ }))
+  expect(d.actions.removePerson).toHaveBeenLastCalledWith(members[3], false)
+  popup = await removal(user, 'Mia')
+  expect(popup.queryByRole('checkbox')).toBeNull()
+  await user.click(popup.getByRole('button', { name: 'Remove Mia' }))
+  await user.click(popup.getByRole('button', { name: /Tap again/ }))
+  expect(d.actions.removePerson).toHaveBeenLastCalledWith(members[1], false)
+})
+test('a failed removal says so and can be tried again', async () => {
+  const d = data()
+  d.actions.removePerson.mockRejectedValue(new Error('offline'))
+  const { user } = show(<People onClose={() => {}} />, d)
+  const popup = await removal(user, 'Sam')
+  await user.click(popup.getByRole('button', { name: 'Remove Sam' }))
+  await user.click(popup.getByRole('button', { name: /Tap again/ }))
+  expect(popup.getByRole('alert')).toHaveTextContent('Nobody was removed')
+  expect(popup.getByRole('button', { name: 'Remove Sam' })).toBeEnabled()
+})
+
 test('the role menus list the admin’s roles, and a removed role shows as none', async () => {
   const lost = { id: 'lost@example.com', name: 'Lia', role: 'gone', active: true }
   show(<People onClose={() => {}} />, data({ useMembers: () => [...members, lost] }))

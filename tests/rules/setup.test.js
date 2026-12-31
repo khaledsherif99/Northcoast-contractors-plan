@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
-import { collection, deleteDoc, deleteField, doc, getDoc, getDocs, updateDoc } from 'firebase/firestore'
+import { collection, deleteDoc, deleteField, doc, getDoc, getDocs, setDoc, updateDoc } from 'firebase/firestore'
 import { makeActions } from '../../src/data/actions.js'
 import { setupAccess } from '../../src/data/setupAccess.js'
 import { STARTING_ROLES, withSteps } from '../../src/logic/access.js'
@@ -96,4 +96,32 @@ test('two admins choosing people at once do not undo each other', async () => {
   await Promise.all(commits)
   expect((await get(db, 'projects/p1')).people).toEqual([people.supervisor, people.off, people.otherManager])
   expect(await logged(db)).toEqual(expect.arrayContaining(['took Manager off One', 'added Two to One']))
+})
+
+const staff = async (db) => ({ list: await list(db, 'members'), roles: await roles(db) })
+test('removing a person takes them off every project, with their calendar address and a role of their own', async () => {
+  const db = admin()
+  const before = await staff(db)
+  for (const m of before.list) if (m.role === 'supervisor' && m.id !== people.supervisor) await updateDoc(doc(db, 'members', m.id), { role: 'manager' })
+  await setDoc(doc(db, 'gmails', people.supervisor), { kind: 'person', gmail: 'x@gmail.com' })
+  const actions = makeActions({ db, member: me, data: () => ({ roles: before.roles }), onCommit: () => {} })
+  await actions.removePerson(before.list.find((m) => m.id === people.supervisor), true)
+  expect(await get(db, 'members/' + people.supervisor)).toBeUndefined()
+  expect(await get(db, 'gmails/' + people.supervisor)).toBeUndefined()
+  expect(await get(db, 'roles/supervisor')).toBeUndefined()
+  for (const p of await list(db, 'projects')) expect(p.people).not.toContain(people.supervisor)
+  expect((await list(db, 'members')).length).toBe(before.list.length - 1)
+  expect((await logged(db)).filter((t) => /^removed .+ and the role Supervisor$/.test(t))).toHaveLength(1)
+  await expect(getDocs(collection(dbFor(env, people.supervisor), 'projects/p1/works'))).rejects.toThrow()
+})
+test('a role someone else has stays, and only an admin removes a person', async () => {
+  const db = admin()
+  const { list: all, roles: now } = await staff(db)
+  const person = all.find((m) => m.id === people.supervisor)
+  const as = (db, member) => makeActions({ db, member, data: () => ({ roles: now }), onCommit: () => {} })
+  await expect(as(dbFor(env, people.manager), { id: people.manager, name: 'Manager', role: 'manager' }).removePerson(person, false)).rejects.toThrow()
+  expect(await get(db, 'members/' + people.supervisor)).toBeDefined()
+  await as(db, me).removePerson(person, true)
+  expect(await get(db, 'members/' + people.supervisor)).toBeUndefined()
+  expect(await get(db, 'roles/supervisor')).toBeDefined()
 })

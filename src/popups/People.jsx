@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { createAccount } from '../data/accounts.js'
 import { EMAIL } from '../data/actions.js'
-import { useData } from '../data/contexts.js'
+import { useData, useToast } from '../data/contexts.js'
 import ConfirmButton from '../ui/ConfirmButton.jsx'
 import { GmailField } from '../ui/fields.jsx'
 import Popup from '../ui/Popup.jsx'
@@ -60,6 +60,38 @@ function NewPassword({ person, onClose, onDone }) {
   )
 }
 
+/** The login itself can only be deleted in the Firebase console; without its entry here it opens nothing. */
+function RemovePerson({ person, roleName, onClose }) {
+  const { actions } = useData()
+  const toast = useToast()
+  const [withRole, setWithRole] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const remove = async () => {
+    setError('')
+    setBusy(true)
+    try {
+      await actions.removePerson(person, !!roleName && withRole)
+      toast(`Removed ${person.name}`)
+      onClose()
+    } catch {
+      setBusy(false)
+      setError('Nobody was removed. Check the connection and try again.')
+    }
+  }
+  return (
+    <Popup title="Remove person" subtitle={person.name} onClose={busy ? () => false : onClose}>
+      <div className="form">
+        <p>{person.name} can no longer open the app and leaves every project. Their comments and history stay. This cannot be undone.</p>
+        {roleName && <label className="prow pick"><input type="checkbox" checked={withRole} disabled={busy} onChange={(e) => setWithRole(e.target.checked)} />Also remove the role {roleName}. Nobody else has it.</label>}
+        <p className="hint">To use {person.id} again later, first delete it in the Firebase console, under Authentication → Users.</p>
+        <p className="err" role="alert">{error}</p>
+        {busy ? <p role="status">Removing…</p> : <ConfirmButton className="big danger" label={'Remove ' + person.name} confirmLabel={'Tap again to remove ' + person.name} onConfirm={remove} />}
+      </div>
+    </Popup>
+  )
+}
+
 export default function People({ onClose }) {
   const { member, roles, actions, useMembers, useGmails } = useData()
   const gmails = useGmails()
@@ -69,6 +101,7 @@ export default function People({ onClose }) {
   const { error, setError, busy, create } = useAccount()
   const [ready, setReady] = useState(null) // {name, id, password}: to pass on to the person
   const [renewing, setRenewing] = useState(null)
+  const [removing, setRemoving] = useState(null)
   const [change, setChange] = useState(null) // {id, role}: chosen, not confirmed yet
   const add = (e) => {
     e.preventDefault()
@@ -110,6 +143,7 @@ export default function People({ onClose }) {
             {!self && (m.active
               ? <ConfirmButton className="lk" label="Switch off" confirmLabel="Tap again to switch off" onConfirm={() => actions.updateMember(m, { active: false })} />
               : <button className="lk" type="button" onClick={() => actions.updateMember(m, { active: true })}>Switch on</button>)}
+            {!self && <button className="lk" type="button" onClick={() => setRemoving(m)}>Remove person</button>}
             <GmailField kind="person" person={m} value={gmails[m.id]} />
             </div>
           </details>
@@ -129,6 +163,8 @@ export default function People({ onClose }) {
         <button className="big" type="submit" disabled={busy}>+ Add person</button>
       </form>
       </details>
+      {removing && <RemovePerson person={removing} onClose={() => setRemoving(null)}
+        roleName={removing.role !== 'admin' && !list.some((m) => m.role === removing.role && m.id !== removing.id) ? nameOf(removing.role) : undefined} />}
       {renewing && <NewPassword person={renewing} onClose={() => setRenewing(null)} onDone={(password) => setReady({ ...renewing, password })} />}
     </Popup>
   )
